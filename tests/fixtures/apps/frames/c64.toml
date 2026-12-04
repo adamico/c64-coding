@@ -1,0 +1,7 @@
+# A fixture App: counts frames and records the joystick and the last key.
+[app]
+name = "frames"
+source = "src/main.asm"
+
+[tools]
+64tass = "1.60.3243"

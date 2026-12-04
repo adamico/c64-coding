@@ -55,7 +55,9 @@ def vice_command(image, *, reu_kb=0, standard="pal", limit=DEFAULT_LIMIT,
     """
     cmd = [vice.x64sc(), "-default", "-console", "-warp",
            "-sounddev", "dummy", "-debugcart", "-seed", str(SEED),
-           "-limitcycles", str(limit), "-model", MODELS[standard]]
+           "-limitcycles", str(limit), "-model", MODELS[standard],
+           # Joysticks the monitor drives (jpdb), for Session.joystick().
+           "-controlport1device", "37", "-controlport2device", "37"]
     if reu_kb:
         cmd += ["-reu", "-reusize", str(reu_kb)]
     ext = os.path.splitext(str(image))[1].lower()
@@ -72,11 +74,14 @@ def vice_command(image, *, reu_kb=0, standard="pal", limit=DEFAULT_LIMIT,
     return cmd + list(extra)
 
 
-def run(image, scenario, *, symbols=None, log=None, wall_timeout=WALL_TIMEOUT, **options):
+def run(image, scenario, *, symbols=None, log=None, output_dir=None,
+        wall_timeout=WALL_TIMEOUT, **options):
     """Boot `image`, run `scenario(session)`, and return its Outcome.
 
     options go to vice_command(): reu_kb, standard, limit, exit_screenshot,
-    extra.  `log`, a path, receives VICE's own output.  Raises RuntimeError,
+    extra.  `log`, a path, receives VICE's own output.  The Session saves
+    screenshots and snapshots under `output_dir` (default: the working
+    directory).  Raises RuntimeError,
     with the tail of VICE's output, if the emulator dies before its monitor
     comes up.  Other exceptions from the Scenario propagate.
     """
@@ -90,7 +95,8 @@ def run(image, scenario, *, symbols=None, log=None, wall_timeout=WALL_TIMEOUT, *
         raise RuntimeError(f"cannot start {cmd[0]}: {e}") from e
     session = None
     try:
-        session = Session(proc, _connect(proc, port, out), symbols or {}, wall_timeout)
+        session = Session(proc, _connect(proc, port, out), symbols or {},
+                          wall_timeout, output_dir)
         reason = ""
         try:
             scenario(session)

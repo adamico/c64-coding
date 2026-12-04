@@ -7,6 +7,12 @@ stopped in the monitor between steps.  Addresses are ints, symbol names, or
 """
 import contextlib
 import re
+from pathlib import Path
+
+# Joystick directions for Session.joystick(), combined with |.  They are the
+# bits the CIA reads for a control port, active-high here for readability.
+UP, DOWN, LEFT, RIGHT, FIRE = 1, 2, 4, 8, 16
+JOYSTICK_PORTS = {1: 0, 2: 1}  # control port -> the monitor's jpdb port
 
 
 class Timeout(Exception):
@@ -14,11 +20,14 @@ class Timeout(Exception):
 
 
 class Session:
-    def __init__(self, proc, mon, symbols, wall_timeout):
+    def __init__(self, proc, mon, symbols, wall_timeout, output_dir=None):
         self.proc = proc
         self.mon = mon
         self.symbols = symbols
         self.wall_timeout = wall_timeout
+        self.output_dir = Path(output_dir or Path.cwd()).resolve()
+        for port in JOYSTICK_PORTS:
+            self.joystick(0, port=port)
 
     # ------------------------------------------------------------- addresses
 
@@ -59,6 +68,51 @@ class Session:
             chunk = " ".join(f"{b:02x}" for b in data[i:i + 16])
             self._cmd(f"> {start + i:04x} {chunk}")
 
+    # ----------------------------------------------------------------- input
+
+    def joystick(self, directions, port=2):
+        """Hold a joystick in control port 1 or 2 until the next call.
+
+        `directions` combines UP, DOWN, LEFT, RIGHT and FIRE with |; 0
+        releases the stick.  Port 2 is the one most programs read.
+        """
+        if port not in JOYSTICK_PORTS:
+            raise ValueError(f"port must be 1 or 2, not {port!r}")
+        # The port's lines are active-low: a pressed direction pulls its bit to 0.
+        self._cmd(f"jpdb {JOYSTICK_PORTS[port]} {0xFF ^ directions & 0x1F:02x}")
+
+    def press_keys(self, text):
+        """Type `text` into the KERNAL's keyboard buffer.
+
+        The App sees the keys as it reads them through the KERNAL (GETIN,
+        CHRIN), one by one, as the machine runs.  Letters arrive unshifted
+        ("a" is PETSCII $41), "\\n" is RETURN, and any other character
+        stands for the PETSCII code of its ordinal ("\\x93" clears the
+        screen).
+        """
+        self._cmd("keybuf " + "".join(_keybuf_char(c) for c in text))
+
+    # ---------------------------------------------------------------- output
+
+    def screenshot(self, name):
+        """Save the screen as a PNG and return its path.
+
+        The machine first runs to the start of the next frame, so the PNG
+        shows a completely drawn frame, border included.  `name` is relative
+        to the Session's output directory (`c64 test` keeps one per Scenario
+        in the build output).
+        """
+        path = self._output(name)
+        self.run_frames(1)
+        self._cmd(f'screenshot "{path}" 2')  # 2: PNG
+        return path
+
+    def _output(self, name):
+        """The path of output file `name`, its directory made."""
+        path = self.output_dir / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return path
+
     # ------------------------------------------------------------- execution
 
     def run_until(self, kind, where, until=None, max_hits=10_000):
@@ -79,6 +133,21 @@ class Session:
                 if until is None or until(self):
                     return
         raise Timeout(f"{kind} {address:04x}: condition never held in {max_hits} hits")
+
+    def run_frames(self, frames):
+        """Run until `frames` new video frames have begun.
+
+        The machine stops at the start of raster line 0, so the frame before
+        it has been drawn completely.
+        """
+        for _ in range(frames):
+            self._run_until_raster("!=", 0)  # leave line 0 if we are on it
+            self._run_until_raster("==", 0)
+
+    def _run_until_raster(self, op, line):
+        """Run until the raster line compares to `line` by `op`."""
+        with self._checkpoint(f"break exec 0000 ffff if RL {op} ${line:02x}") as number:
+            self._resume_until_checkpoint(number)
 
     # --------------------------------------------------------------- plumbing
 
@@ -120,3 +189,14 @@ class Session:
             hit = re.search(r"#(\d+) \(Stop on", reply)
             if hit is None or hit.group(1) == number:
                 return
+
+
+def _keybuf_char(char):
+    """`char` as the monitor's keybuf command reads it."""
+    if char == "\n":
+        return "\\x0d"
+    if char.isascii() and char.isprintable() and char not in ' "\\':
+        return char
+    if ord(char) > 0xFF:
+        raise ValueError(f"{char!r} is not a PETSCII key")
+    return f"\\x{ord(char):02x}"

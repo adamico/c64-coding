@@ -9,7 +9,10 @@ Scenarios are written against the names exported here:
         assert s.read_byte("answer") == 42
 """
 from c64.runner import Outcome, Verdict, run
-from c64.session import Session, Timeout
+from c64.session import DOWN, FIRE, LEFT, RIGHT, UP, Session, Timeout
 from c64.symbols import read_symbols
 
-__all__ = ["Outcome", "Session", "Timeout", "Verdict", "read_symbols", "run"]
+__all__ = [
+    "DOWN", "FIRE", "LEFT", "RIGHT", "UP",
+    "Outcome", "Session", "Timeout", "Verdict", "read_symbols", "run",
+]

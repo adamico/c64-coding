@@ -33,12 +33,23 @@ def hello(tmp_path):
     return copy_app("hello", tmp_path)
 
 
+def build_app(name, tmp_path_factory):
+    """Fixture App `name`, built: (path of its .prg, its symbols)."""
+    from c64.symbols import read_symbols
+
+    app = copy_app(name, tmp_path_factory.mktemp("built"))
+    result = c64("build", cwd=app)
+    assert result.returncode == 0, result.stderr
+    return app / "build" / f"{name}.prg", read_symbols(app / "build" / f"{name}.lbl")
+
+
 @pytest.fixture(scope="session")
 def hello_build(tmp_path_factory):
     """The hello fixture App, built once: (path of its .prg, its symbols)."""
-    from c64.symbols import read_symbols
+    return build_app("hello", tmp_path_factory)
 
-    app = copy_app("hello", tmp_path_factory.mktemp("built"))
-    result = c64("build", cwd=app)
-    assert result.returncode == 0, result.stderr
-    return app / "build" / "hello.prg", read_symbols(app / "build" / "hello.lbl")
+
+@pytest.fixture(scope="session")
+def frames_build(tmp_path_factory):
+    """The frames fixture App, built once: it counts frames and records input."""
+    return build_app("frames", tmp_path_factory)
