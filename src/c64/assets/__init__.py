@@ -32,7 +32,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from c64.assets import bitmap, charset, layout, music, sprites
+from c64.assets import bitmap, charset, layout, music, sfx, sprites
 from c64.assets.converter import Converted, Group
 from c64.errors import C64Error
 
@@ -40,6 +40,7 @@ CONVERTERS = {
     "bitmap": bitmap.convert,
     "charset": charset.convert,
     "music": music.convert,
+    "sfx": sfx.convert,
     "sprites": sprites.convert,
 }
 
@@ -82,6 +83,9 @@ def prepare(app):
     if not groups:
         return Assets()
     converted = {g.name: CONVERTERS[g.kind](g) for g in groups}
+    for c in list(converted.values()):
+        if c.link:
+            c.link(converted)
     assets = Assets()
     for g in groups:
         c = converted[g.name]
