@@ -14,9 +14,11 @@
     [test]
     scenarios = "scenarios"   # directory of Scenario modules
     cycle_limit = 40000000    # cycles a Scenario may run before it times out
+
+    [layout] and [assets.<group>]: see c64.assets.
 """
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from c64.errors import C64Error
@@ -36,6 +38,7 @@ class App:
     tass_version: str = DEFAULT_64TASS
     scenarios: Path | None = None
     cycle_limit: int = DEFAULT_CYCLE_LIMIT
+    config: dict = field(default_factory=dict, compare=False, repr=False)  # all of c64.toml
 
     @property
     def build_dir(self):
@@ -85,4 +88,5 @@ def load_app(root):
         tass_version=str(tools.get("64tass", DEFAULT_64TASS)),
         scenarios=root / test.get("scenarios", "scenarios"),
         cycle_limit=int(test.get("cycle_limit", DEFAULT_CYCLE_LIMIT)),
+        config=config,
     )

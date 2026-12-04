@@ -1,0 +1,16 @@
+# A fixture App with one sprite Asset group placed by the Layout.
+# Its PNGs are drawn by the tests (tests/pictures.py), not committed.
+[app]
+name = "sprites"
+source = "src/main.asm"
+
+[tools]
+64tass = "1.60.3243"
+
+[layout]
+vic_bank = 0
+sprites = "$2000"
+
+[assets.sprites]
+kind = "sprites"
+files = ["assets/ball.png"]

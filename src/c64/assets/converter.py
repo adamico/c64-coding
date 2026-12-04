@@ -1,0 +1,62 @@
+"""The converter seam: what every Asset kind's converter takes and returns.
+
+A converter is a function `convert(group: Group) -> Converted` registered
+under its kind in `c64.assets.CONVERTERS`.  It reads the group's source
+files, enforces its kind's Hardware Limits (raising C64Error that names the
+file, frame or cell, and the offending colours), and returns the bytes to
+place at `group.address` with the labels and constants code may use.  The
+pipeline does the rest: Layout checks, the generated 64tass include, and
+merging the bytes into the program.
+"""
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from c64.errors import C64Error
+
+LABEL = re.compile(r"[A-Za-z][A-Za-z0-9_]*$")
+
+
+@dataclass(frozen=True)
+class Group:
+    """One Asset group: a `[assets.<name>]` table and its address from `[layout]`."""
+    name: str
+    kind: str
+    address: int
+    options: dict  # the [assets.<name>] table, including kind
+    root: Path     # the App's root: source paths are relative to it
+
+    @property
+    def where(self):
+        """How errors refer to this group's settings."""
+        return f"c64.toml [assets.{self.name}]"
+
+    def option(self, key, default=None):
+        return self.options.get(key, default)
+
+    def source(self, relative):
+        """A source file named in the group's settings, which must exist."""
+        path = self.root / relative
+        if not path.is_file():
+            raise C64Error(f"{self.where}: {relative}: no such file")
+        return path
+
+    def label_for(self, relative):
+        """The label a source file's data gets: its file name without extension."""
+        stem = Path(relative).stem.replace("-", "_").replace(" ", "_")
+        if not LABEL.match(stem):
+            raise C64Error(
+                f"{self.where}: {relative}: the file name must make a label "
+                "(a letter, then letters, digits or _)"
+            )
+        return stem
+
+
+@dataclass
+class Converted:
+    """A converted Asset group, ready to be placed at its address."""
+    data: bytes
+    labels: dict[str, int] = field(default_factory=dict)     # name -> offset into data
+    constants: dict[str, int] = field(default_factory=dict)  # name -> value
+    graphics: bool = False  # the VIC-II reads it, so the VIC bank rules apply
+    comments: list[str] = field(default_factory=list)        # lines for the include's header

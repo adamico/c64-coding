@@ -56,8 +56,11 @@ def ensure(version, log=print):
     return path
 
 
-def assemble(tass, source, prg, labels, *, cwd):
+def assemble(tass, source, prg, labels, *, cwd, includes=(), memory_map=None):
     """Assemble `source` into `prg` and the VICE label file `labels`.
+
+    Files in `includes` are assembled after `source`, as if appended to it.
+    With `memory_map`, 64tass writes its memory map of the output there.
 
     64tass runs in `cwd` with paths relative to it, so its diagnostics name
     files the way the developer sees them ("src/main.asm:3:7: error: ...").
@@ -69,9 +72,10 @@ def assemble(tass, source, prg, labels, *, cwd):
         stale.unlink(missing_ok=True)
     partial_prg = prg.with_name(f".{prg.name}.part")
     partial_labels = labels.with_name(f".{labels.name}.part")
+    extra = ["--map", _rel(memory_map, cwd)] if memory_map else []
     result = subprocess.run(
-        [str(tass), "--quiet", "--vice-labels", "-l", _rel(partial_labels, cwd),
-         "-o", _rel(partial_prg, cwd), _rel(source, cwd)],
+        [str(tass), "--quiet", "--vice-labels", "-l", _rel(partial_labels, cwd), *extra,
+         "-o", _rel(partial_prg, cwd), _rel(source, cwd), *(_rel(i, cwd) for i in includes)],
         cwd=cwd, capture_output=True, text=True,
     )
     if result.returncode != 0:
