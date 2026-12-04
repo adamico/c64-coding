@@ -20,12 +20,13 @@ class Timeout(Exception):
 
 
 class Session:
-    def __init__(self, proc, mon, symbols, wall_timeout, output_dir=None):
+    def __init__(self, proc, mon, symbols, wall_timeout, output_dir=None, goldens=None):
         self.proc = proc
         self.mon = mon
         self.symbols = symbols
         self.wall_timeout = wall_timeout
         self.output_dir = Path(output_dir or Path.cwd()).resolve()
+        self.goldens = goldens  # a c64.golden.Goldens, or None
         for port in JOYSTICK_PORTS:
             self.joystick(0, port=port)
 
@@ -107,6 +108,18 @@ class Session:
         self.run_frames(1)
         self._cmd(f'screenshot "{path}" 2')  # 2: PNG
         return path
+
+    def assert_golden(self, name):
+        """Take a screenshot and fail unless it matches Golden `name` pixel for pixel.
+
+        The screenshot is saved as "<name>.png" in the output directory, as
+        for screenshot(); the Golden is "<name>.png" in the App's Golden
+        directory.  A missing Golden fails too: `c64 golden` writes them.
+        """
+        if self.goldens is None:
+            raise RuntimeError("this Session has no Goldens (run the Scenario with c64 test)")
+        file = name if name.endswith(".png") else f"{name}.png"
+        self.goldens.check(self.screenshot(file), file)
 
     def snapshot(self, name):
         """Save the whole machine, REU included, as a VICE snapshot (.vsf).
