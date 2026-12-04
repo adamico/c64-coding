@@ -1,12 +1,13 @@
 """The `c64` command: the single build, run and test surface for an App."""
 import argparse
 import shutil
+import subprocess
 import sys
 
-from c64 import tass, vice
+from c64 import images, tass, vice
 from c64.app import find_app
 from c64.errors import C64Error
-from c64.runner import Verdict, run
+from c64.runner import Verdict, run, window_command
 from c64.scenarios import find_scenarios
 from c64.symbols import read_symbols
 
@@ -22,18 +23,37 @@ def build(app):
     """Assemble `app`, building its pinned 64tass first if needed."""
     if not app.source.is_file():
         raise C64Error(f"{app.source}: no such source file (see [app] source in c64.toml)")
+    for fmt in ("d64", "crt"):  # no stale image from an earlier format or build
+        (app.build_dir / f"{app.name}.{fmt}").unlink(missing_ok=True)
     warnings = tass.assemble(
         tass.ensure(app.tass_version), app.source, app.prg, app.labels, cwd=app.root
     )
     if warnings:
         print(warnings.rstrip(), file=sys.stderr)
+    if app.format == "d64":
+        images.write_d64(app.prg, app.image, app.name)
+    elif app.format == "crt":
+        images.write_crt(tass.ensure(app.tass_version), app.prg, app.image, app.name)
 
 
 def cmd_build(args):
     app = find_app()
     build(app)
-    print(f"built {app.prg.relative_to(app.root)} and {app.labels.relative_to(app.root)}")
+    built = [app.prg, app.labels] + ([app.image] if app.image != app.prg else [])
+    names = [str(p.relative_to(app.root)) for p in built]
+    print(f"built {', '.join(names[:-1])} and {names[-1]}")
     return 0
+
+
+def cmd_run(args):
+    app = find_app()
+    vice.check()
+    build(app)
+    cmd = window_command(app.image, app.labels, reu_kb=app.reu_kb, standard=app.standard)
+    try:
+        return subprocess.run(cmd).returncode
+    except OSError as e:
+        raise C64Error(f"cannot start {cmd[0]}: {e}") from e
 
 
 def cmd_test(args):
@@ -51,7 +71,7 @@ def cmd_test(args):
         shutil.rmtree(output_dir, ignore_errors=True)
         try:
             outcome = run(
-                app.prg, scenario.func, symbols=symbols,
+                app.image, scenario.func, symbols=symbols,
                 log=log_dir / f"{scenario.name}.log", output_dir=output_dir,
                 reu_kb=app.reu_kb, standard=app.standard, limit=app.cycle_limit,
             )
@@ -69,6 +89,7 @@ def parser():
     verbs = p.add_subparsers(dest="verb", required=True, metavar="<verb>")
     verbs.add_parser("tools", help="build the 64tass version this App pins").set_defaults(func=cmd_tools)
     verbs.add_parser("build", help="assemble the App into a .prg and a VICE label file").set_defaults(func=cmd_build)
+    verbs.add_parser("run", help="build the App and boot it in a VICE window, labels in the monitor").set_defaults(func=cmd_run)
     test = verbs.add_parser("test", help="build the App and run its Scenarios headless in VICE")
     test.add_argument("scenarios", nargs="*", metavar="scenario",
                       help='only these Scenarios or modules, e.g. "hello" or "hello.scenario_boots"')
