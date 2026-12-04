@@ -87,13 +87,14 @@ def window_command(image, labels, *, reu_kb=0, standard="pal"):
 
 
 def run(image, scenario, *, symbols=None, log=None, output_dir=None,
-        wall_timeout=WALL_TIMEOUT, **options):
+        goldens=None, wall_timeout=WALL_TIMEOUT, **options):
     """Boot `image`, run `scenario(session)`, and return its Outcome.
 
     options go to vice_command(): reu_kb, standard, limit, exit_screenshot,
     extra.  `log`, a path, receives VICE's own output.  The Session saves
     screenshots and snapshots under `output_dir` (default: the working
-    directory).  Raises RuntimeError,
+    directory) and checks them against `goldens`, a c64.golden.Goldens.
+    Raises RuntimeError,
     with the tail of VICE's output, if the emulator dies before its monitor
     comes up.  Other exceptions from the Scenario propagate.
     """
@@ -108,7 +109,7 @@ def run(image, scenario, *, symbols=None, log=None, output_dir=None,
     session = None
     try:
         session = Session(proc, _connect(proc, port, out), symbols or {},
-                          wall_timeout, output_dir)
+                          wall_timeout, output_dir, goldens)
         reason = ""
         try:
             scenario(session)
