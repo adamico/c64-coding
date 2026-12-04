@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: adamico/c64-coding/.github/actions/toolchain@@C64_TOOLKIT_TAG@
 
@@ -27,7 +27,7 @@ jobs:
         run: c64 golden $SCENARIOS
 
       - name: Upload the Goldens
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: goldens
           path: goldens/
@@ -35,7 +35,7 @@ jobs:
 
       - name: Keep the Scenario output
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: scenario-output
           path: build/

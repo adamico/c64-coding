@@ -6,7 +6,7 @@ description: >
 
 # An App's CI uses it in two lines, at the tag its .c64-toolkit file pins:
 #
-#   - uses: actions/checkout@v4
+#   - uses: actions/checkout@v7
 #   - uses: adamico/c64-coding/.github/actions/toolchain@v0.1.0
 #
 # The Toolkit pin file (.c64-toolkit, in the App's root) holds that one tag,
@@ -38,7 +38,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: astral-sh/setup-uv@v6
+    - uses: astral-sh/setup-uv@v10.4.2
 
     - name: Read the Toolkit pin
       id: toolkit
@@ -74,7 +74,7 @@ runs:
 
     - name: Restore 64tass
       id: tass-cache
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@v6
       with:
         path: ${{ steps.tass.outputs.dir }}
         key: 64tass-${{ steps.tass.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
@@ -89,7 +89,7 @@ runs:
 
     - name: Save 64tass
       if: steps.tass-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@v6
       with:
         path: ${{ steps.tass.outputs.dir }}
         key: ${{ steps.tass-cache.outputs.cache-primary-key }}
@@ -113,7 +113,7 @@ runs:
     # headless UI needs no display server.
     - name: Restore VICE
       id: vice-cache
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@v6
       with:
         path: ${{ steps.vice-pin.outputs.prefix }}
         key: vice-${{ steps.vice-pin.outputs.version }}-headless-${{ runner.os }}-${{ runner.arch }}-${{ steps.vice-pin.outputs.recipe }}
@@ -143,7 +143,7 @@ runs:
 
     - name: Save VICE
       if: steps.vice-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@v6
       with:
         path: ${{ steps.vice-pin.outputs.prefix }}
         key: ${{ steps.vice-cache.outputs.cache-primary-key }}

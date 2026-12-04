@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # This checkout instead of a pinned tag; the fixture App names the 64tass.
       - uses: ./.github/actions/toolchain
@@ -28,7 +28,7 @@ jobs:
       # snapshots, to see what the machine showed when a test failed.
       - name: Keep the Scenario output
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: scenario-output
           path: ${{ runner.temp }}/pytest/**/build/
@@ -42,9 +42,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v10.4.2
 
       # The App pins this checkout's version (pyproject.toml) in .c64-toolkit.
       # --no-skills: the skills install fetches this repo at that tag, which
@@ -70,7 +70,7 @@ jobs:
 
       - name: Keep the fresh App's output
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fresh-app-output
           path: ${{ runner.temp }}/fresh-app/build/
