@@ -110,3 +110,73 @@ def test_colour_settings_beside_a_charpad_file_fail_because_the_file_holds_them(
     write_ctm(app / "assets" / "level.ctm", [BAR], [0], 1)
 
     assert_build_fails(app, "charset", "[assets.level]", "mode comes from the CharPad file")
+
+
+def sprites_app(tmp_path, name, table):
+    app = copy_app("sprites", tmp_path / name)
+    (app / "c64.toml").write_text(
+        '[app]\nname = "sprites"\n\n[tools]\n64tass = "1.60.3243"\n\n'
+        f'[layout]\nsprites = "$2000"\n\n[assets.sprites]\nkind = "sprites"\n{table}\n'
+    )
+    return app
+
+
+def sprite(*rows):
+    """63 bytes of sprite data starting with `rows` (3 bytes each)."""
+    data = bytes(b for row in rows for b in row)
+    return data + bytes(63 - len(data))
+
+
+def test_a_spritepad_file_builds_frames_with_the_same_labels_as_a_png_strip(tmp_path):
+    spd = sprites_app(tmp_path, "spd", 'files = ["assets/ball.spd"]')
+    write_spd(spd / "assets" / "ball.spd",
+              [(sprite([0x80, 0, 0]), RED, False), (sprite([0xFF, 0xFF, 0xFF]), RED, False)])
+    png = sprites_app(tmp_path, "png", 'files = [{ path = "assets/ball.png", frames = 2 }]')
+    write_png(png / "assets" / "ball.png", ["r" + "." * 23 + "r" * 24])
+
+    build(spd)
+    build(png)
+
+    labels, data, include = outputs(spd, "sprites")
+    for line in ("al 2000 .ball", "al 2000 .ball_frame0", "al 2040 .ball_frame1",
+                 "al 2080 .sprites_end"):
+        assert line in labels, labels
+    assert data == bytes([0x80]) + bytes(63) + bytes([0xFF] * 3) + bytes(61)
+    for line in ("ball_frames = 2", "ball_pointer = 128", "ball_colour = 2"):
+        assert line in include, include
+    assert outputs(spd, "sprites") == outputs(png, "sprites")
+
+
+def test_a_multicolour_spritepad_file_gives_the_group_its_shared_colours(tmp_path):
+    app = sprites_app(tmp_path, "spd", 'mode = "multicolour"\nfiles = ["assets/ball.spd"]')
+    write_spd(app / "assets" / "ball.spd", [(sprite([0b01_11_10_00, 0, 0]), RED, True)],
+              colours=(0, GREY, WHITE))
+
+    build(app)
+
+    labels, data, include = outputs(app, "sprites")
+    assert data == bytes([0b01_11_10_00]) + bytes(63)
+    for line in ("ball_colour = 2", "sprites_multicolour1 = 11", "sprites_multicolour2 = 1"):
+        assert line in include, include
+
+
+def test_a_spritepad_file_of_an_unsupported_version_fails_naming_the_file_and_version(tmp_path):
+    app = sprites_app(tmp_path, "spd", 'files = ["assets/ball.spd"]')
+    write_spd(app / "assets" / "ball.spd", [(sprite(), RED, False)], version=3)
+
+    assert_build_fails(app, "sprites", "assets/ball.spd", "version 3", "not supported", "1")
+
+
+def test_a_truncated_spritepad_file_fails_naming_the_file(tmp_path):
+    app = sprites_app(tmp_path, "spd", 'files = ["assets/ball.spd"]')
+    write_spd(app / "assets" / "ball.spd", [(sprite(), RED, False)] * 2, cut=10)
+
+    assert_build_fails(app, "sprites", "assets/ball.spd", "malformed or truncated")
+
+
+def test_a_multicolour_spritepad_sprite_in_a_hires_group_fails_naming_the_frame(tmp_path):
+    app = sprites_app(tmp_path, "spd", 'files = ["assets/ball.spd"]')
+    write_spd(app / "assets" / "ball.spd",
+              [(sprite([0x80, 0, 0]), RED, False), (sprite([0x80, 0, 0]), RED, True)])
+
+    assert_build_fails(app, "sprites", "assets/ball.spd", "frame 1 is multicolour", "hires")

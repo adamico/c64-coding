@@ -29,6 +29,13 @@ For a group `level` the include defines:
     level_background        $d021
 and in multicolour mode `level_multicolour1` and `level_multicolour2`
 ($d022 and $d023).
+
+`file` may instead name a CharPad file (`file = "assets/level.ctm"`, see
+c64.assets.charpad).  Its tile map is expanded to one character per cell
+and then treated like a PNG's cells: the same labels and constants, and
+the same merging of identical characters (so CharPad's own character
+numbering is not kept).  Mode, background and shared colours come from the
+file, so the group must not set them; colour RAM values are the file's.
 """
 from c64.assets import charpad, palette, png
 from c64.assets.converter import Converted
