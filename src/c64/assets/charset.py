@@ -30,7 +30,7 @@ For a group `level` the include defines:
 and in multicolour mode `level_multicolour1` and `level_multicolour2`
 ($d022 and $d023).
 """
-from c64.assets import palette, png
+from c64.assets import charpad, palette, png
 from c64.assets.converter import Converted
 from c64.errors import C64Error
 
@@ -39,6 +39,29 @@ LIMIT = 256
 
 
 def convert(group):
+    if group.address % 0x800:
+        raise C64Error(f"Layout: charset group {group.name} at ${group.address:04x} "
+                       "must start on a 2K boundary ($0000, $0800, $1000, ...)")
+    rel = group.option("file")
+    if not isinstance(rel, str):
+        raise C64Error(f"{group.where}: file must name the PNG or CharPad (.ctm) file")
+    if rel.lower().endswith(".ctm"):
+        for key in ("mode", "background", "colours"):
+            if group.option(key) is not None:
+                raise C64Error(f"{group.where}: {key} comes from the CharPad file {rel}; "
+                               "remove it from c64.toml")
+        cells, width, height, multicolour, background, shared = charpad.read(group.source(rel), rel)
+        if not multicolour:
+            shared = []
+        mode = "multicolour" if multicolour else "hires"
+    else:
+        mode, multicolour, background, shared = _settings(group)
+        cells, width, height = _cells(group, rel, multicolour, background, shared)
+    return _converted(group, rel, mode, multicolour, background, shared, cells, width, height)
+
+
+def _settings(group):
+    """(mode, multicolour, background, shared colours) from a PNG group's settings."""
     mode = group.option("mode", "hires")
     if mode not in MODES:
         raise C64Error(f"{group.where}: mode must be \"hires\" or \"multicolour\", not {mode!r}")
@@ -51,14 +74,11 @@ def convert(group):
             raise C64Error(f"{group.where}: a multicolour charset needs "
                            "colours = [<$d022 colour>, <$d023 colour>]")
         shared = [palette.parse(c, f"{group.where} colours") for c in colours]
-    if group.address % 0x800:
-        raise C64Error(f"Layout: charset group {group.name} at ${group.address:04x} "
-                       "must start on a 2K boundary ($0000, $0800, $1000, ...)")
-    rel = group.option("file")
-    if not isinstance(rel, str):
-        raise C64Error(f"{group.where}: file must name the PNG")
+    return mode, multicolour, background, shared
 
-    cells, width, height = _cells(group, rel, multicolour, background, shared)
+
+def _converted(group, rel, mode, multicolour, background, shared, cells, width, height):
+    """The group's bytes, labels and constants from its cells, whatever file they came from."""
     characters, screen, colours = {}, bytearray(), bytearray()
     for pattern, colour in cells:
         screen.append(characters.setdefault(pattern, len(characters)) & 0xFF)
