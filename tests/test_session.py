@@ -3,6 +3,8 @@
 Each test boots the hello fixture .prg headless in VICE and drives it
 through a Session, as an App's Scenario would.
 """
+import time
+
 import pytest
 
 from c64 import Timeout, Verdict, run
@@ -117,6 +119,21 @@ def test_a_run_slower_than_the_wall_clock_limit_times_out(hello_build):
 
     outcome = run(prg, scenario, symbols=symbols, limit=10**12, wall_timeout=1.0)
     assert outcome.verdict is Verdict.TIMEOUT
+
+
+def test_the_wall_clock_limit_is_for_the_whole_scenario_not_each_step(hello_build):
+    # Each step takes a fraction of the limit, but together they run far past it.
+    prg, symbols = hello_build
+
+    def scenario(s):
+        while True:
+            s.run_frames(1)
+
+    started = time.monotonic()
+    outcome = run(prg, scenario, symbols=symbols, limit=10**12, wall_timeout=3.0)
+    assert outcome.verdict is Verdict.TIMEOUT
+    assert "wall-clock limit of 3 s" in outcome.reason
+    assert time.monotonic() - started < 15
 
 
 def test_vice_that_dies_at_once_shows_its_own_output(hello_build, tmp_path, monkeypatch):

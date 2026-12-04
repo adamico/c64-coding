@@ -33,7 +33,7 @@ def scenario_ship_moves_up(s: Session):
     s.assert_golden("ship_moved")             # see the c64-golden skill
 ```
 
-Returning is pass, an `AssertionError` is fail, and a `Timeout` (what it waited for never happened before the cycle limit) is timeout. A timeout is never a pass, even if the Scenario catches it. Write an assertion message that says what was seen: it is the whole failure report.
+Returning is pass, an `AssertionError` is fail (any other error too, such as a `KeyError` for an unknown label), and a `Timeout` (what it waited for never happened before the cycle limit, or the Scenario as a whole ran past its wall-clock limit of 120 s) is timeout. A timeout is never a pass, even if the Scenario catches it. Write an assertion message that says what was seen: it is the whole failure report.
 
 The Session (`from c64 import Session, Timeout, UP, DOWN, LEFT, RIGHT, FIRE`):
 
@@ -62,8 +62,9 @@ Rules that bite:
 
 `c64 test` prints one line per Scenario, `<verdict>  <module>.<function>: <reason>`, then `N of M Scenarios passed`, and exits non-zero unless all pass.
 
-- **fail**: the reason is the assertion message, or a Golden difference (`N pixels differ, the first at (x, y): ...`).
-- **timeout**: something waited for never happened: the label is never reached (wrong label, crash, infinite loop elsewhere) or the `until` condition never holds. Find out where the CPU is with the `c64-debugging` skill.
+- **fail**: the reason is the assertion message, a Golden difference (`N pixels differ, the first at (x, y): ...`), or an error the Scenario raised, as `<type>: <message>` (`KeyError: "no symbol 'scroe'"` is a misspelt label); the remaining Scenarios still run.
+- **timeout**: something waited for never happened: the label is never reached (wrong label, crash, infinite loop elsewhere) or the `until` condition never holds, or the Scenario ran past its wall-clock limit (many slow steps). Find out where the CPU is with the `c64-debugging` skill.
+- **`c64: this App pins the c64 Toolkit vX ... but this c64 is vY`** before anything builds: the installed Toolkit is not the one `.c64-toolkit` pins (CI uses the pinned one). Install the pinned one with the command shown, or move the pin with `c64 upgrade`.
 - **`c64: <scenario>: x64sc exited at once ...`** with no Verdict: the emulator itself died, so the output is VICE's, not the App's. A one-off startup crash under heavy parallel load happens; rerun once before investigating.
 
 What the run left behind:

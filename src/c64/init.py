@@ -33,6 +33,9 @@ BINARY = (".png",)
 SKILLS = ("c64-closed-loop", "c64-debugging", "c64-explaining", "c64-golden", "c64-layout")
 SKILLS_SOURCE = "adamico/c64-coding"
 LOCK = "skills-lock.json"
+# The skills CLI, at an exact version so every `c64 init` installs the same
+# way (the version this repo's own skills were last installed with).
+SKILLS_CLI = "skills@1.10.1"
 
 
 def toolkit_tag():
@@ -105,7 +108,7 @@ def skills_command():
     skills-lock.json pins the C64 skills to this Toolkit's tag.  The skills
     are named one by one: the Toolkit repo has other skills too.
     """
-    cmd = ["npx", "--yes", "skills@latest", "add", f"{SKILLS_SOURCE}@{toolkit_tag()}"]
+    cmd = ["npx", "--yes", SKILLS_CLI, "add", f"{SKILLS_SOURCE}@{toolkit_tag()}"]
     for name in SKILLS:
         cmd += ["--skill", name]
     return cmd + ["--agent", "claude-code", "--yes"]

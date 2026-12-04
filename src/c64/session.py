@@ -4,9 +4,14 @@ Harvested from Ghostbusters Enhanced (tools/vice/runner.py).  The machine is
 stopped in the monitor between steps.  Addresses are ints, symbol names, or
 "name+offset" with the offset in Python int syntax ("screen+40",
 "screen+0x28").
+
+A Session has a wall-clock limit for the whole Scenario, counted from when
+it starts: a step still waiting when it runs out raises Timeout, and so does
+any step after it.
 """
 import contextlib
 import re
+import time
 from pathlib import Path
 
 # Joystick directions for Session.joystick(), combined with |.  They are the
@@ -24,7 +29,8 @@ class Session:
         self.proc = proc
         self.mon = mon
         self.symbols = symbols
-        self.wall_timeout = wall_timeout
+        self.wall_timeout = wall_timeout  # seconds the whole Scenario may take
+        self.deadline = time.monotonic() + wall_timeout
         self.output_dir = Path(output_dir or Path.cwd()).resolve()
         self.goldens = goldens  # a c64.golden.Goldens, or None
         for port in JOYSTICK_PORTS:
@@ -195,11 +201,27 @@ class Session:
                 except Timeout:
                     pass  # VICE is exiting; the first error says why
 
+    def _remaining(self):
+        """Seconds left of the Scenario's wall-clock limit; Timeout once there are none."""
+        left = self.deadline - time.monotonic()
+        if left <= 0:
+            raise Timeout(self._past_deadline())
+        return left
+
+    def _past_deadline(self):
+        return f"the Scenario ran past its wall-clock limit of {self.wall_timeout:g} s"
+
+    def _lost(self, message, error):
+        """The Timeout for a monitor connection that failed or ran out of time."""
+        if time.monotonic() >= self.deadline:
+            message = self._past_deadline()
+        return Timeout(message)
+
     def _cmd(self, line):
         try:
-            return self.mon.cmd(line, timeout=self.wall_timeout)
+            return self.mon.cmd(line, timeout=self._remaining())
         except (ConnectionError, OSError) as e:
-            raise Timeout(f"VICE stopped answering during {line!r}") from e
+            raise self._lost(f"VICE stopped answering during {line!r}", e) from e
 
     def _resume_until_checkpoint(self, number):
         """Resume until checkpoint `number` stops the machine.
@@ -208,12 +230,13 @@ class Session:
         breakpoint can't cut a wait short.
         """
         while True:
+            timeout = self._remaining()
             try:
                 self.mon.sock.sendall(b"x\n")
-                reply = self.mon.read_until_prompt(timeout=self.wall_timeout)
+                reply = self.mon.read_until_prompt(timeout=timeout)
             except (ConnectionError, OSError) as e:
-                raise Timeout("the run ended before the checkpoint was hit "
-                              "(cycle or wall-clock limit)") from e
+                raise self._lost("the run ended before the checkpoint was hit "
+                                 "(the cycle limit)", e) from e
             hit = re.search(r"#(\d+) \(Stop on", reply)
             if hit is None or hit.group(1) == number:
                 return

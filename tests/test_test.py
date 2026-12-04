@@ -90,3 +90,29 @@ def test_each_run_starts_a_scenarios_output_afresh(hello):
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert not (output / "stale.png").exists()
+
+
+ERRING_SCENARIOS = '''
+from c64 import Session
+
+
+def scenario_reads_an_unknown_label(s: Session):
+    s.read_byte("no_such_label")
+
+
+def scenario_runs_after_the_error(s: Session):
+    s.run_until("exec", "done")
+'''
+
+
+def test_a_scenario_raising_an_error_fails_and_the_rest_still_run(hello):
+    (hello / "scenarios" / "erring.py").write_text(ERRING_SCENARIOS)
+
+    result = c64("test", "erring", cwd=hello)
+
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr, result.stderr
+    assert ("fail  erring.scenario_reads_an_unknown_label: "
+            "KeyError: \"no symbol 'no_such_label'\"") in result.stdout
+    assert "pass  erring.scenario_runs_after_the_error" in result.stdout
+    assert "1 of 2 Scenarios passed" in result.stdout

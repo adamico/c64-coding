@@ -22,7 +22,7 @@ def init(app, *args, log, fakes=True, **env):
     return c64("init", *args, cwd=app, env={"FAKE_NPX_LOG": str(log), **env}, fakes=fakes)
 
 
-def test_init_installs_the_c64_skills_pinned_to_this_toolkits_tag(tmp_path):
+def test_init_installs_the_c64_skills_pinned_to_this_toolkits_tag_with_a_pinned_skills_cli(tmp_path):
     app = tmp_path / "demo"
     app.mkdir()
     log = tmp_path / "npx.log"
@@ -32,7 +32,7 @@ def test_init_installs_the_c64_skills_pinned_to_this_toolkits_tag(tmp_path):
     assert result.returncode == 0, result.stderr
     [call] = npx_calls(log)
     assert Path(call["cwd"]) == app
-    expected = ["--yes", "skills@latest", "add", f"adamico/c64-coding@v{version()}"]
+    expected = ["--yes", "skills@1.10.1", "add", f"adamico/c64-coding@v{version()}"]
     for name in SKILLS:
         expected += ["--skill", name]
     assert call["args"] == expected + ["--agent", "claude-code", "--yes"]
@@ -89,7 +89,7 @@ def test_init_fails_when_the_skills_install_fails_and_a_rerun_retries_it(tmp_pat
     retried = init(app, log=log)
 
     assert failed.returncode == 1
-    assert "exited with 1" in failed.stderr and "skills@latest add" in failed.stderr
+    assert "exited with 1" in failed.stderr and "skills@1.10.1 add" in failed.stderr
     assert retried.returncode == 0, retried.stderr
     assert len(npx_calls(log)) == 2
     assert "installed the C64 skills" in retried.stdout

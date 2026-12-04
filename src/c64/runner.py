@@ -4,8 +4,8 @@ Harvested from Ghostbusters Enhanced (tools/vice/runner.py); standard
 library only.  It starts x64sc headless with warp, a dummy sound device, the
 debug cartridge, a fixed seed and machine model, a cycle limit and the remote
 monitor on a free local port.  A Scenario is a function taking a Session: it
-returns to pass, raises AssertionError to fail, and the Session raises
-Timeout when what it waits for never happens.  The Verdict is written to the
+returns to pass, raises AssertionError (or any other error) to fail, and
+the Session raises Timeout when what it waits for never happens.  The Verdict is written to the
 debug cartridge at $D7FF, so VICE itself exits with it, following the exit
 codes of VICE's own test suite (0 pass, 255 fail, 1 timeout).
 
@@ -26,7 +26,7 @@ from c64.session import Session, Timeout
 
 DEBUGCART = 0xD7FF
 DEFAULT_LIMIT = 40_000_000  # cycles, about 40 s of C64 time
-WALL_TIMEOUT = 120.0  # seconds a single step may take before it is a timeout
+WALL_TIMEOUT = 120.0  # seconds a whole Scenario may take before it is a timeout
 SEED = 1  # fixed, so the same build gives the same Verdict
 MODELS = {"pal": "c64c", "ntsc": "c64cntsc"}
 
@@ -96,7 +96,8 @@ def run(image, scenario, *, symbols=None, log=None, output_dir=None,
     directory) and checks them against `goldens`, a c64.golden.Goldens.
     Raises RuntimeError,
     with the tail of VICE's output, if the emulator dies before its monitor
-    comes up.  Other exceptions from the Scenario propagate.
+    comes up.  Any other exception the Scenario raises (a KeyError for an
+    unknown label, say) is a fail, its type and message the reason.
     """
     port = _free_port()
     cmd = vice_command(image, port=port, **options)
@@ -118,10 +119,12 @@ def run(image, scenario, *, symbols=None, log=None, output_dir=None,
             verdict, reason = Verdict.TIMEOUT, str(e)
         except AssertionError as e:
             verdict, reason = Verdict.FAIL, str(e) or "assertion failed"
+        except Exception as e:  # a bug in the Scenario, e.g. an unknown label
+            verdict, reason = Verdict.FAIL, f"{type(e).__name__}: {e}"
         if proc.poll() is None:
             _finish(session, verdict)
         try:
-            code = proc.wait(timeout=wall_timeout)
+            code = proc.wait(timeout=WALL_TIMEOUT)
         except subprocess.TimeoutExpired:
             return Outcome(Verdict.TIMEOUT, reason or "VICE did not exit")
         if verdict is Verdict.TIMEOUT:
@@ -147,7 +150,7 @@ def _finish(session, verdict):
     """End the run with the Verdict as VICE's exit code, through the debug cartridge."""
     mon = session.mon
     try:
-        mon.cmd("bank io", timeout=session.wall_timeout)
+        mon.cmd("bank io", timeout=WALL_TIMEOUT)
         mon.sock.sendall(f"> {DEBUGCART:04x} {int(verdict):02x}\n".encode())
         time.sleep(0.2)
         mon.sock.sendall(b"x\n")
