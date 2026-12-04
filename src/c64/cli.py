@@ -1,5 +1,6 @@
 """The `c64` command: the single build, run and test surface for an App."""
 import argparse
+import shutil
 import sys
 
 from c64 import tass, vice
@@ -45,10 +46,13 @@ def cmd_test(args):
     log_dir.mkdir(parents=True, exist_ok=True)
     failed = 0
     for scenario in scenarios:
+        # The Scenario's screenshots and snapshots, kept for inspection.
+        output_dir = log_dir / scenario.name
+        shutil.rmtree(output_dir, ignore_errors=True)
         try:
             outcome = run(
                 app.prg, scenario.func, symbols=symbols,
-                log=log_dir / f"{scenario.name}.log",
+                log=log_dir / f"{scenario.name}.log", output_dir=output_dir,
                 reu_kb=app.reu_kb, standard=app.standard, limit=app.cycle_limit,
             )
         except RuntimeError as e:  # the emulator itself failed; no Verdict

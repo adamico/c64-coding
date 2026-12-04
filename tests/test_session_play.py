@@ -3,7 +3,7 @@
 Each test boots the frames fixture .prg, which counts video frames and
 records the joystick and the last key, and drives it as a Scenario would.
 """
-from c64 import FIRE, UP, Verdict, png, run
+from c64 import FIRE, UP, Verdict, png, run, snapshot
 
 
 def test_running_n_frames_advances_the_frame_counter_by_n(frames_build):
@@ -76,3 +76,28 @@ def test_a_screenshot_is_a_png_of_a_fully_drawn_frame(frames_build, tmp_path):
     assert (width, height) == (384, 272)  # PAL, with the border
     border = {row[:3] for row in (rows[0], rows[height // 2], rows[-1])}
     assert len(border) == 1, f"border colours {sorted(b.hex() for b in border)}"
+
+
+def test_a_snapshot_includes_the_reu_contents_when_the_run_has_an_reu(frames_build, tmp_path):
+    prg, symbols = frames_build
+    saved = []
+
+    def scenario(s):
+        s.run_until("exec", "loop")
+        saved.append(s.snapshot("machine.vsf"))
+
+    assert run(prg, scenario, symbols=symbols, output_dir=tmp_path, reu_kb=256).verdict is Verdict.PASS
+    assert saved == [tmp_path / "machine.vsf"]
+    assert len(snapshot.reu_contents(saved[0])) == 256 * 1024
+
+
+def test_a_snapshot_without_an_reu_has_no_reu_contents(frames_build, tmp_path):
+    prg, symbols = frames_build
+    saved = []
+
+    def scenario(s):
+        s.run_until("exec", "loop")
+        saved.append(s.snapshot("machine.vsf"))
+
+    assert run(prg, scenario, symbols=symbols, output_dir=tmp_path).verdict is Verdict.PASS
+    assert snapshot.reu_contents(saved[0]) is None

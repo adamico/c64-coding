@@ -79,16 +79,17 @@ class Session:
         if port not in JOYSTICK_PORTS:
             raise ValueError(f"port must be 1 or 2, not {port!r}")
         # The port's lines are active-low: a pressed direction pulls its bit to 0.
-        self._cmd(f"jpdb {JOYSTICK_PORTS[port]} {0xFF ^ directions & 0x1F:02x}")
+        self._cmd(f"jpdb {JOYSTICK_PORTS[port]} {0xFF ^ (directions & 0x1F):02x}")
 
     def press_keys(self, text):
         """Type `text` into the KERNAL's keyboard buffer.
 
         The App sees the keys as it reads them through the KERNAL (GETIN,
-        CHRIN), one by one, as the machine runs.  Letters arrive unshifted
-        ("a" is PETSCII $41), "\\n" is RETURN, and any other character
-        stands for the PETSCII code of its ordinal ("\\x93" clears the
-        screen).
+        CHRIN), one by one, as the machine runs: run some frames after
+        pressing.  Lower-case letters are the plain keys ("a" is PETSCII
+        $41), upper-case ones the shifted keys, "\\n" is RETURN, and other
+        non-printing characters stand for the PETSCII code of their ordinal
+        ("\\x93" clears the screen).  The KERNAL's buffer holds 10 keys.
         """
         self._cmd("keybuf " + "".join(_keybuf_char(c) for c in text))
 
@@ -105,6 +106,16 @@ class Session:
         path = self._output(name)
         self.run_frames(1)
         self._cmd(f'screenshot "{path}" 2')  # 2: PNG
+        return path
+
+    def snapshot(self, name):
+        """Save the whole machine, REU included, as a VICE snapshot (.vsf).
+
+        Returns its path; `name` is relative to the output directory, as for
+        screenshot().  c64.snapshot.reu_contents() reads the REU back out.
+        """
+        path = self._output(name)
+        self._cmd(f'dump "{path}"')
         return path
 
     def _output(self, name):
