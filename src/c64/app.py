@@ -9,7 +9,7 @@
 
     [machine]
     standard = "pal"          # or "ntsc"
-    reu_kb = 0                # REU size in KiB, 0 for none
+    reu_kb = 0                # REU size in KiB (128 ... 16384), 0 for none
 
     [tools]
     64tass = "1.60.3243"      # the 64tass version this App pins
@@ -28,6 +28,7 @@ CONFIG = "c64.toml"
 DEFAULT_64TASS = "1.60.3243"
 DEFAULT_CYCLE_LIMIT = 40_000_000
 FORMATS = ("prg", "d64", "crt")
+REU_SIZES = (0, 128, 256, 512, 1024, 2048, 4096, 8192, 16384)  # KiB; 0 is none
 
 
 @dataclass(frozen=True)
@@ -90,13 +91,17 @@ def load_app(root):
     if fmt not in FORMATS:
         choices = ", ".join(f'"{f}"' for f in FORMATS)
         raise C64Error(f"{path}: [app] format must be one of {choices}, not {fmt!r}")
+    reu_kb = machine.get("reu_kb", 0)
+    if reu_kb not in REU_SIZES:
+        sizes = ", ".join(map(str, REU_SIZES[1:]))
+        raise C64Error(f"{path}: [machine] reu_kb must be 0 (no REU) or one of {sizes}, not {reu_kb!r}")
     return App(
         root=root,
         name=app["name"],
         source=root / app.get("source", "src/main.asm"),
         format=fmt,
         standard=standard,
-        reu_kb=int(machine.get("reu_kb", 0)),
+        reu_kb=reu_kb,
         tass_version=str(tools.get("64tass", DEFAULT_64TASS)),
         scenarios=root / test.get("scenarios", "scenarios"),
         cycle_limit=int(test.get("cycle_limit", DEFAULT_CYCLE_LIMIT)),

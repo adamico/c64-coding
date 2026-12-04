@@ -4,7 +4,8 @@ from conftest import c64
 
 def set_format(app, fmt):
     config = app / "c64.toml"
-    config.write_text(config.read_text().replace("[app]\n", f'[app]\nformat = "{fmt}"\n', 1))
+    lines = [line for line in config.read_text().splitlines(True) if not line.startswith("format =")]
+    config.write_text("".join(lines).replace("[app]\n", f'[app]\nformat = "{fmt}"\n', 1))
 
 
 def test_without_a_format_only_the_prg_is_produced(hello):
@@ -78,3 +79,18 @@ def test_a_cartridge_needs_a_program_with_a_basic_stub(hello):
 
     assert result.returncode != 0
     assert "BASIC stub at $0801" in result.stderr and "$c000" in result.stderr
+
+
+def test_c64_run_boots_the_image_the_app_ships_as(hello, tmp_path):
+    from test_run import recording_x64sc
+
+    env, argv = recording_x64sc(tmp_path)
+    set_format(hello, "d64")
+    assert c64("run", cwd=hello, env=env).returncode == 0
+    args = argv.read_text().splitlines()
+    assert args[args.index("-autostart") + 1] == str(hello / "build" / "hello.d64")
+
+    set_format(hello, "crt")
+    assert c64("run", cwd=hello, env=env).returncode == 0
+    args = argv.read_text().splitlines()
+    assert args[args.index("-cartcrt") + 1] == str(hello / "build" / "hello.crt")
