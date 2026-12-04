@@ -18,9 +18,11 @@
     scenarios = "scenarios"   # directory of Scenario modules
     cycle_limit = 40000000    # cycles a Scenario may run before it times out
     goldens = "goldens"       # directory of Goldens, written by `c64 golden`
+
+    [layout] and [assets.<group>]: see c64.assets.
 """
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from c64.errors import C64Error
@@ -44,6 +46,7 @@ class App:
     scenarios: Path | None = None
     cycle_limit: int = DEFAULT_CYCLE_LIMIT
     goldens: Path | None = None
+    config: dict = field(default_factory=dict, compare=False, repr=False)  # all of c64.toml
 
     @property
     def build_dir(self):
@@ -108,4 +111,5 @@ def load_app(root):
         scenarios=root / test.get("scenarios", "scenarios"),
         cycle_limit=int(test.get("cycle_limit", DEFAULT_CYCLE_LIMIT)),
         goldens=root / test.get("goldens", "goldens"),
+        config=config,
     )

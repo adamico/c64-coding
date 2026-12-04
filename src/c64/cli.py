@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 
-from c64 import golden, images, tass, vice
+from c64 import assets, golden, images, tass, vice
 from c64.app import find_app
 from c64.errors import C64Error
 from c64.runner import Verdict, run, window_command
@@ -20,14 +20,22 @@ def cmd_tools(args):
 
 
 def build(app):
-    """Assemble `app`, building its pinned 64tass first if needed."""
+    """Convert `app`'s Assets, then assemble it, building its pinned 64tass first if needed."""
     if not app.source.is_file():
         raise C64Error(f"{app.source}: no such source file (see [app] source in c64.toml)")
     for fmt in ("d64", "crt"):  # no stale image from an earlier format or build
         (app.build_dir / f"{app.name}.{fmt}").unlink(missing_ok=True)
+    converted = assets.prepare(app)
     warnings = tass.assemble(
-        tass.ensure(app.tass_version), app.source, app.prg, app.labels, cwd=app.root
+        tass.ensure(app.tass_version), app.source, app.prg, app.labels, cwd=app.root,
+        includes=converted.includes, memory_map=converted.memory_map,
     )
+    try:
+        converted.place(app.prg)
+    except C64Error:
+        app.prg.unlink(missing_ok=True)
+        app.labels.unlink(missing_ok=True)
+        raise
     if warnings:
         print(warnings.rstrip(), file=sys.stderr)
     if app.format == "d64":
