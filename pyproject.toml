@@ -1,6 +1,6 @@
 [project]
 name = "c64"
-version = "0.1.0"
+version = "0.1.1"
 description = "The c64 Toolkit: build, run and test Commodore 64 Apps from the command line"
 requires-python = ">=3.11"
 dependencies = []
