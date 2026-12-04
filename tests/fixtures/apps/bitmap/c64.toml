@@ -1,0 +1,21 @@
+# A fixture App that shows one full-screen bitmap Asset placed by the Layout.
+# Its PNG is drawn by the tests (tests/pictures.py), not committed.
+[app]
+name = "bitmap"
+source = "src/main.asm"
+
+[tools]
+64tass = "1.60.3243"
+
+[layout]
+vic_bank = 0
+title = "$2000"
+
+[assets.title]
+kind = "bitmap"
+mode = "multicolour"
+file = "assets/title.png"
+screen = "$0c00"
+
+[test]
+cycle_limit = 200000000         # loading a 15K .prg takes a while

@@ -31,11 +31,12 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from c64.assets import layout, sprites
+from c64.assets import bitmap, layout, sprites
 from c64.assets.converter import Converted, Group
 from c64.errors import C64Error
 
 CONVERTERS = {
+    "bitmap": bitmap.convert,
     "sprites": sprites.convert,
 }
 
@@ -83,10 +84,16 @@ def prepare(app):
         c = converted[g.name]
         assets.regions.append(layout.Region(g.name, g.address, g.address + len(c.data), c.graphics))
         assets.data[g.name] = c.data
+        for part in c.parts:
+            assets.regions.append(layout.Region(part.name, part.address,
+                                                part.address + len(part.data), part.graphics))
+            assets.data[part.name] = part.data
     layout.check(assets.regions, _vic_bank(config))
     out_dir.mkdir(parents=True, exist_ok=True)
     for g in groups:
         (out_dir / f"{g.name}.bin").write_bytes(converted[g.name].data)
+        for part in converted[g.name].parts:
+            (out_dir / f"{part.name}.bin").write_bytes(part.data)
     include = out_dir / INCLUDE
     include.write_text(_include(groups, converted))
     assets.includes.append(include)
@@ -140,6 +147,11 @@ def _include(groups, converted):
             lines.append(f"        .fill {len(c.data) - at}")
         lines.append(f"{g.name}_end")
         lines.append("        .endv")
+        for part in c.parts:
+            lines.append(f"        .virtual ${part.address:04x}")
+            lines.append(part.name)
+            lines.append(f"        .fill {len(part.data)}")
+            lines.append("        .endv")
         for name, value in c.constants.items():
             lines.append(f"{name} = {value}")
         lines.append("")

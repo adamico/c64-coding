@@ -53,6 +53,18 @@ class Group:
 
 
 @dataclass
+class Part:
+    """More of a group's data that the VIC-II needs elsewhere, placed at its own address.
+
+    It is its own Layout region, and the include labels its address `name`.
+    """
+    name: str
+    address: int
+    data: bytes
+    graphics: bool = False
+
+
+@dataclass
 class Converted:
     """A converted Asset group, ready to be placed at its address."""
     data: bytes
@@ -60,3 +72,4 @@ class Converted:
     constants: dict[str, int] = field(default_factory=dict)  # name -> value
     graphics: bool = False  # the VIC-II reads it, so the VIC bank rules apply
     comments: list[str] = field(default_factory=list)        # lines for the include's header
+    parts: list[Part] = field(default_factory=list)          # data placed apart from the group
