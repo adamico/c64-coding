@@ -9,4 +9,4 @@ This is a C64 App, built and verified with the `c64` command (the c64 Toolkit pi
 - `c64 upgrade [tag]`: move the Toolkit pin (`.c64-toolkit` and the workflows' action tag) forward and install that Toolkit; commit both.
 - `c64.toml` holds the App's settings: output, machine options, Assets and the Layout.
 
-The C64 skills (Closed Loop, debugging, Golden, explaining, Layout) explain the loop, Scenarios, Goldens and the hardware; read them before writing C64 code.
+The C64 skills, pinned in `skills-lock.json`, explain the loop and the hardware: `c64-closed-loop` (the loop, writing Scenarios, reading failures) before writing C64 code, `c64-layout` before placing graphics, music or interrupts, `c64-debugging` when a Verdict's cause is unclear, `c64-golden` before changing a Golden, `c64-explaining` when reporting C64 work.

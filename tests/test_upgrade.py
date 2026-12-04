@@ -159,7 +159,7 @@ def test_upgrade_installs_the_new_toolkit_so_the_local_c64_is_the_pinned_one(tmp
     fresh.mkdir()
     clean = {**os.environ, **env}
     clean.pop("VIRTUAL_ENV", None)
-    init = subprocess.run([str(tmp_path / "bin" / "c64"), "init"], cwd=fresh, env=clean,
+    init = subprocess.run([str(tmp_path / "bin" / "c64"), "init", "--no-skills"], cwd=fresh, env=clean,
                           capture_output=True, text=True)
     assert init.returncode == 0, init.stderr
     assert pinned(fresh) == "v0.2.0"  # the installed c64 is the 0.2.0 Toolkit

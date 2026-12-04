@@ -1,5 +1,6 @@
 """The C64 skills: `c64 init` installs them with `npx skills add`, pinned to this Toolkit's tag."""
 import json
+import re
 import tomllib
 from pathlib import Path
 
@@ -92,6 +93,44 @@ def test_init_fails_when_the_skills_install_fails_and_a_rerun_retries_it(tmp_pat
     assert retried.returncode == 0, retried.stderr
     assert len(npx_calls(log)) == 2
     assert "installed the C64 skills" in retried.stdout
+
+
+def skill_files():
+    return sorted((REPO / "skills").rglob("*.md"))
+
+
+def test_the_repo_ships_exactly_the_skills_init_installs_where_npx_skills_finds_them():
+    shipped = sorted(p.parent.name for p in (REPO / "skills").glob("*/SKILL.md"))
+
+    assert shipped == SKILLS
+    for name in SKILLS:
+        text = (REPO / "skills" / name / "SKILL.md").read_text()
+        front = text.split("---\n")[1]
+        assert f"\nname: {name}\n" in f"\n{front}", name
+        assert "\ndescription: " in f"\n{front}", name
+    # Selected by name: none of them may clash with the repo's own skills.
+    assert not set(SKILLS) & {p.name for p in (REPO / ".claude" / "skills").iterdir()}
+
+
+def test_every_link_in_the_skills_reaches_a_file():
+    for path in skill_files():
+        for target in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", path.read_text()):
+            if "://" in target:
+                continue
+            assert (path.parent / target).resolve().is_file(), f"{path}: {target}"
+
+
+def test_the_skills_use_only_c64_verbs_and_session_calls_that_exist():
+    from c64 import Session
+    from c64.cli import parser
+
+    verbs = set(parser()._subparsers._group_actions[0].choices)
+    for path in skill_files():
+        text = path.read_text()
+        for verb in re.findall(r"`c64 ([a-z]+)", text):
+            assert verb in verbs, f"{path}: c64 {verb}"
+        for method in re.findall(r"\bs\.([a-z_]+)\(", text):
+            assert hasattr(Session, method), f"{path}: s.{method}"
 
 
 def test_new_installs_the_c64_skills_into_the_new_project(tmp_path):
