@@ -28,7 +28,34 @@ def configure(app, table, layout='title = "$2000"'):
     (app / "c64.toml").write_text(
         '[app]\nname = "bitmap"\n\n[tools]\n64tass = "1.60.3243"\n\n'
         f'[layout]\n{layout}\n\n[assets.title]\nkind = "bitmap"\n{table}\n'
+        "\n[test]\ncycle_limit = 200000000\n"
     )
+
+
+def checkerboard(x, y):
+    """A hires picture: every cell has its own pair of colours, in a pattern of its own."""
+    cx, cy = x // 8, y // 8
+    colours = "kwrcbyg"
+    if (x + y * (cx % 3 + 1)) % 3:
+        return colours[(cx + 2 * cy) % 7]
+    return colours[(cx + 2 * cy + 1 + cx % 5) % 7]
+
+
+def stripes(x, y):
+    """A 160x200 multicolour picture: black background and 3 colours of each cell's own."""
+    cx, cy = x // 4, y // 8
+    i = (x + y // 2) % 4
+    return "k" if i == 0 else "wrcbyg"[(cx + cy + i) % 6]
+
+
+def screen_of(shot):
+    """The 320x200 bitmap area of a PAL screenshot, as rows of (r, g, b)."""
+    from c64 import png
+
+    width, _, rows = png.decode(shot)
+    channels = len(rows[0]) // width
+    return [[tuple(rows[35 + y][(32 + x) * channels:(32 + x) * channels + 3]) for x in range(320)]
+            for y in range(200)]
 
 
 @pytest.fixture
@@ -111,3 +138,33 @@ def test_a_bitmap_off_an_8k_boundary_fails(bitmap):
     configure(bitmap, MULTICOLOUR + 'screen = "$0c00"', layout='title = "$2400"')
 
     assert_build_fails(bitmap, "title at $2400", "8K boundary")
+
+
+def test_a_hires_png_builds_and_displays_correctly(bitmap):
+    drawn = [[checkerboard(x, y) for x in range(320)] for y in range(200)]
+    write_png(bitmap / "assets" / "title.png", ["".join(row) for row in drawn])
+    configure(bitmap, 'mode = "hires"\nfile = "assets/title.png"\nscreen = "$0c00"')
+
+    result = c64("test", "bitmap.scenario_title_is_shown", cwd=bitmap)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    shown = screen_of(bitmap / "build" / "test" / "bitmap.scenario_title_is_shown" / "title.png")
+    # VICE draws with its own RGB values, so each PNG colour must become one screen colour,
+    # and different PNG colours different screen colours, at every pixel.
+    seen = {}
+    for y in range(200):
+        for x in range(320):
+            assert seen.setdefault(drawn[y][x], shown[y][x]) == shown[y][x], (x, y)
+    assert len(set(seen.values())) == len(seen) == 7, seen
+
+
+def test_a_multicolour_png_builds_and_a_scenario_showing_it_matches_its_golden(bitmap):
+    # The fixture's Golden was written by `c64 golden` from this picture and checked
+    # with the hires test's colour-for-colour rule (each C64 pixel two screen pixels wide).
+    write_png(bitmap / "assets" / "title.png",
+              ["".join(stripes(x, y) for x in range(160)) for y in range(200)])
+
+    result = c64("test", "bitmap.scenario_title_matches_its_golden", cwd=bitmap)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "pass  bitmap.scenario_title_matches_its_golden" in result.stdout

@@ -25,7 +25,8 @@ blocks), so 64tass's memory map shows the code alone; `Assets.place` then
 checks the code against the Layout and merges the Asset bytes into the .prg.
 
 To add an Asset kind, write a converter (see c64.assets.converter) and
-register it in CONVERTERS.
+register it in CONVERTERS.  A converter may place Parts of its data at
+other addresses (a bitmap's screen data); each is its own Layout region.
 """
 import re
 from dataclasses import dataclass, field
