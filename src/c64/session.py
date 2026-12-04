@@ -99,13 +99,17 @@ class Session:
     def screenshot(self, name):
         """Save the screen as a PNG and return its path.
 
-        The machine first runs to the start of the next frame, so the PNG
-        shows a completely drawn frame, border included.  `name` is relative
+        The machine first runs on to the start of a frame, so the PNG shows
+        a completely drawn frame, border included, and one drawn after this
+        call.  `name` is relative
         to the Session's output directory (`c64 test` keeps one per Scenario
         in the build output).
         """
         path = self._output(name)
-        self.run_frames(1)
+        # VICE's screenshot is the last frame it finished presenting, which
+        # at the start of a frame is the one before the frame just drawn.
+        # Two frames make the PNG a frame drawn wholly after this call.
+        self.run_frames(2)
         self._cmd(f'screenshot "{path}" 2')  # 2: PNG
         return path
 

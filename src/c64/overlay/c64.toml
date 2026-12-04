@@ -1,0 +1,22 @@
+# The App's own settings, read by the `c64` command.
+
+[app]
+# The output name: build/<name>.prg and build/<name>.lbl.
+name = "@C64_APP_NAME@"
+source = "src/main.asm"     # the file handed to 64tass
+format = "prg"              # or "d64" / "crt"
+
+[machine]
+standard = "pal"            # or "ntsc"
+reu_kb = 0                  # REU size in KiB (128 ... 16384), 0 for none
+
+[tools]
+64tass = "1.60.3243"        # the 64tass version this App pins
+
+[test]
+scenarios = "scenarios"     # Scenario modules: every scenario_* function is one
+goldens = "goldens"         # Goldens, written only by `c64 golden`
+
+# The Layout: one address per Asset group, e.g. sprites = "$2000", with
+# [assets.sprites] describing the group.  Empty until the App has Assets.
+[layout]

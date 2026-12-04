@@ -3,13 +3,27 @@ import argparse
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
-from c64 import assets, golden, images, tass, vice
+from c64 import assets, golden, images, init, tass, vice
 from c64.app import find_app
 from c64.errors import C64Error
 from c64.runner import Verdict, run, window_command
 from c64.scenarios import find_scenarios
 from c64.symbols import read_symbols
+
+
+def cmd_init(args):
+    added, appended, skipped = init.apply(Path.cwd())
+    for path in added:
+        print(f"added    {path}")
+    for path in appended:
+        print(f"appended {path} (the C64 section)")
+    for path in skipped:
+        print(f"skipped  {path} (already exists)")
+    print(f"{len(added)} added, {len(appended)} appended, {len(skipped)} skipped; "
+          f"the App pins the c64 Toolkit {init.toolkit_tag()} in .c64-toolkit")
+    return 0
 
 
 def cmd_tools(args):
@@ -110,6 +124,7 @@ def run_scenarios(args, golden_mode):
 def parser():
     p = argparse.ArgumentParser(prog="c64", description=__doc__)
     verbs = p.add_subparsers(dest="verb", required=True, metavar="<verb>")
+    verbs.add_parser("init", help="lay the Overlay over this Project, skipping files it already has").set_defaults(func=cmd_init)
     verbs.add_parser("tools", help="build the 64tass version this App pins").set_defaults(func=cmd_tools)
     verbs.add_parser("build", help="assemble the App into a .prg and a VICE label file").set_defaults(func=cmd_build)
     verbs.add_parser("run", help="build the App and boot it in a VICE window, labels in the monitor").set_defaults(func=cmd_run)

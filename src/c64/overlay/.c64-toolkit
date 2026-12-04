@@ -1,0 +1,3 @@
+# The c64 Toolkit this App builds with: read by the local install and the CI
+# action.  `c64 upgrade` moves it (and the workflows' action tag) forward.
+@C64_TOOLKIT_TAG@
