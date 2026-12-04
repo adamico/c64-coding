@@ -8,14 +8,20 @@ from pathlib import Path
 import pytest
 
 FIXTURES = Path(__file__).parent / "fixtures"
+FAKES = Path(__file__).parent / "fakes"  # a fake `npx`: `c64 init` never reaches the network
+
+
+def with_fakes(env):
+    """`env` with the fake commands first on PATH."""
+    return {**env, "PATH": f"{FAKES}{os.pathsep}{env.get('PATH', '')}"}
 
 
 def c64(*args, cwd, env=None):
-    """Run the installed `c64` command the way a developer would."""
+    """Run the installed `c64` command the way a developer would (with the fake `npx`)."""
     return subprocess.run(
         [sys.executable, "-m", "c64", *args],
         cwd=cwd,
-        env={**os.environ, **(env or {})},
+        env={**with_fakes(dict(os.environ)), **(env or {})},
         capture_output=True,
         text=True,
     )

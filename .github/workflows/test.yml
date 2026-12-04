@@ -47,11 +47,13 @@ jobs:
       - uses: astral-sh/setup-uv@v6
 
       # The App pins this checkout's version (pyproject.toml) in .c64-toolkit.
+      # --no-skills: the skills install fetches this repo at that tag, which
+      # need not exist yet; the tests cover the install with a fake npx.
       - name: c64 init in an empty Project
         run: |
           mkdir "$RUNNER_TEMP/fresh-app"
           cd "$RUNNER_TEMP/fresh-app"
-          uv run --project "$GITHUB_WORKSPACE" c64 init
+          uv run --project "$GITHUB_WORKSPACE" c64 init --no-skills
 
       - uses: ./.github/actions/toolchain
         with:

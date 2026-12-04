@@ -22,7 +22,15 @@ def cmd_init(args):
     for path in skipped:
         print(f"skipped  {path} (already exists)")
     print(f"{len(added)} added, {len(appended)} appended, {len(skipped)} skipped; "
-          f"the App pins the c64 Toolkit {init.toolkit_tag()} in .c64-toolkit")
+          f"the App pins the c64 Toolkit {init.toolkit_tag()} in .c64-toolkit", flush=True)
+    if args.no_skills:
+        print("not installing the C64 skills (--no-skills)")
+        return 0
+    if init.install_skills(Path.cwd()):
+        print(f"installed the C64 skills ({', '.join(init.SKILLS)}) "
+              f"at {init.toolkit_tag()}, pinned in {init.LOCK}")
+    else:
+        print(f"the C64 skills are already in {init.LOCK}")
     return 0
 
 
@@ -124,7 +132,11 @@ def run_scenarios(args, golden_mode):
 def parser():
     p = argparse.ArgumentParser(prog="c64", description=__doc__)
     verbs = p.add_subparsers(dest="verb", required=True, metavar="<verb>")
-    verbs.add_parser("init", help="lay the Overlay over this Project, skipping files it already has").set_defaults(func=cmd_init)
+    init_ = verbs.add_parser("init", help="lay the Overlay over this Project, skipping files it "
+                             "already has, and install the C64 skills")
+    init_.add_argument("--no-skills", action="store_true",
+                       help="skip installing the C64 skills (npx skills add)")
+    init_.set_defaults(func=cmd_init)
     verbs.add_parser("tools", help="build the 64tass version this App pins").set_defaults(func=cmd_tools)
     verbs.add_parser("build", help="assemble the App into a .prg and a VICE label file").set_defaults(func=cmd_build)
     verbs.add_parser("run", help="build the App and boot it in a VICE window, labels in the monitor").set_defaults(func=cmd_run)

@@ -126,7 +126,7 @@ def test_the_installed_toolkit_carries_the_whole_overlay(tmp_path):
     assert installed.returncode == 0, installed.stderr
     app = project(tmp_path)
 
-    init = subprocess.run([str(tmp_path / "bin" / "c64"), "init"], cwd=app, env=env,
+    init = subprocess.run([str(tmp_path / "bin" / "c64"), "init", "--no-skills"], cwd=app, env=env,
                           capture_output=True, text=True)
 
     assert init.returncode == 0, init.stderr

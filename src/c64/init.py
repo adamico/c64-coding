@@ -13,12 +13,26 @@ file is skipped and listed like any other existing file, so a second
 Two placeholders are filled in text files: `@C64_TOOLKIT_TAG@` with this
 Toolkit's own tag (`v` + the package version), so the App pins the Toolkit
 that made it, and `@C64_APP_NAME@` with the Project directory's name.
+
+Then `c64 init` installs the C64 skills (`install_skills`) with
+`npx skills add`, pinned to the same tag, unless skills-lock.json already
+lists them all.
 """
+import json
+import subprocess
 from importlib import metadata, resources
 from pathlib import Path
 
+from c64.errors import C64Error
+
 SECTION = ".append"
 BINARY = (".png",)
+
+# The C64 skills, in skills/ at the root of this repo, and the lock file the
+# skills CLI writes in the Project.
+SKILLS = ("c64-closed-loop", "c64-debugging", "c64-explaining", "c64-golden", "c64-layout")
+SKILLS_SOURCE = "adamico/c64-coding"
+LOCK = "skills-lock.json"
 
 
 def toolkit_tag():
@@ -81,8 +95,42 @@ def apply(root):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content)
         added.append(path)
-    # Ticket #16 hooks in here: install the C64 skills into the Project with
-    # `npx skills add adamico/c64-coding@<toolkit_tag()> --skill <names...>
-    # --agent claude-code --yes`, the same way newproject installs the generic
-    # ones, so skills-lock.json pins them to this Toolkit's tag.
     return added, appended, skipped
+
+
+def skills_command():
+    """The `npx skills add` command line that installs the C64 skills at this Toolkit's tag.
+
+    The same mechanism newproject uses for the generic skills, so
+    skills-lock.json pins the C64 skills to this Toolkit's tag.  The skills
+    are named one by one: the Toolkit repo has other skills too.
+    """
+    cmd = ["npx", "--yes", "skills@latest", "add", f"{SKILLS_SOURCE}@{toolkit_tag()}"]
+    for name in SKILLS:
+        cmd += ["--skill", name]
+    return cmd + ["--agent", "claude-code", "--yes"]
+
+
+def install_skills(root):
+    """Install the C64 skills into the Project at `root`: the names, or [] if all were there."""
+    root = Path(root)
+    lock = root / LOCK
+    installed = {}
+    if lock.is_file():
+        try:
+            installed = json.loads(lock.read_text()).get("skills", {})
+        except (json.JSONDecodeError, AttributeError):
+            installed = {}
+    if all(name in installed for name in SKILLS):
+        return []
+    cmd = skills_command()
+    unapplied = "the Overlay is applied, but the C64 skills are not installed"
+    try:
+        code = subprocess.run(cmd, cwd=root).returncode
+    except FileNotFoundError:
+        raise C64Error(f"{unapplied}: npx is not on PATH (install Node.js, then run "
+                       "'c64 init' again, or 'c64 init --no-skills' to go without)") from None
+    if code != 0:
+        raise C64Error(f"{unapplied}: '{' '.join(cmd)}' exited with {code} "
+                       "(run 'c64 init' again once it can reach GitHub)")
+    return list(SKILLS)
