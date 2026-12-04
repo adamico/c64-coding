@@ -31,11 +31,12 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from c64.assets import layout, sprites
+from c64.assets import charset, layout, sprites
 from c64.assets.converter import Converted, Group
 from c64.errors import C64Error
 
 CONVERTERS = {
+    "charset": charset.convert,
     "sprites": sprites.convert,
 }
 

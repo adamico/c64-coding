@@ -1,0 +1,20 @@
+# A fixture App that draws a screen from one charset Asset group.
+# Its PNG is drawn by the tests (tests/test_charset.py scene()), not committed;
+# goldens/level.png is that screen, written by `c64 golden`.
+[app]
+name = "charset"
+source = "src/main.asm"
+
+[tools]
+64tass = "1.60.3243"
+
+[layout]
+vic_bank = 0
+level = "$2000"
+
+[assets.level]
+kind = "charset"
+mode = "multicolour"
+background = "blue"
+colours = ["dark grey", "white"]
+file = "assets/level.png"
