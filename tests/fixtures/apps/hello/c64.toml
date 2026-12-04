@@ -1,0 +1,7 @@
+# A fixture App: stores values under labels and puts a letter on screen.
+[app]
+name = "hello"
+source = "src/main.asm"
+
+[tools]
+64tass = "1.60.3243"

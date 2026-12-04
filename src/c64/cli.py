@@ -1,0 +1,85 @@
+"""The `c64` command: the single build, run and test surface for an App."""
+import argparse
+import sys
+
+from c64 import tass, vice
+from c64.app import find_app
+from c64.errors import C64Error
+from c64.runner import Verdict, run
+from c64.scenarios import find_scenarios
+from c64.symbols import read_symbols
+
+
+def cmd_tools(args):
+    app = find_app()
+    path = tass.ensure(app.tass_version)
+    print(f"64tass {app.tass_version} is ready: {path}")
+    return 0
+
+
+def build(app):
+    """Assemble `app`, building its pinned 64tass first if needed."""
+    if not app.source.is_file():
+        raise C64Error(f"{app.source}: no such source file (see [app] source in c64.toml)")
+    warnings = tass.assemble(
+        tass.ensure(app.tass_version), app.source, app.prg, app.labels, cwd=app.root
+    )
+    if warnings:
+        print(warnings.rstrip(), file=sys.stderr)
+
+
+def cmd_build(args):
+    app = find_app()
+    build(app)
+    print(f"built {app.prg.relative_to(app.root)} and {app.labels.relative_to(app.root)}")
+    return 0
+
+
+def cmd_test(args):
+    app = find_app()
+    vice.check()
+    build(app)
+    scenarios = find_scenarios(app.scenarios, args.scenarios)
+    symbols = read_symbols(app.labels)
+    log_dir = app.build_dir / "test"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    failed = 0
+    for scenario in scenarios:
+        try:
+            outcome = run(
+                app.prg, scenario.func, symbols=symbols,
+                log=log_dir / f"{scenario.name}.log",
+                reu_kb=app.reu_kb, standard=app.standard, limit=app.cycle_limit,
+            )
+        except RuntimeError as e:  # the emulator itself failed; no Verdict
+            raise C64Error(f"{scenario.name}: {e}") from e
+        line = f"{outcome.verdict}  {scenario.name}"
+        print(f"{line}: {outcome.reason}" if outcome.reason else line, flush=True)
+        failed += outcome.verdict is not Verdict.PASS
+    print(f"{len(scenarios) - failed} of {len(scenarios)} Scenarios passed")
+    return 1 if failed else 0
+
+
+def parser():
+    p = argparse.ArgumentParser(prog="c64", description=__doc__)
+    verbs = p.add_subparsers(dest="verb", required=True, metavar="<verb>")
+    verbs.add_parser("tools", help="build the 64tass version this App pins").set_defaults(func=cmd_tools)
+    verbs.add_parser("build", help="assemble the App into a .prg and a VICE label file").set_defaults(func=cmd_build)
+    test = verbs.add_parser("test", help="build the App and run its Scenarios headless in VICE")
+    test.add_argument("scenarios", nargs="*", metavar="scenario",
+                      help='only these Scenarios or modules, e.g. "hello" or "hello.scenario_boots"')
+    test.set_defaults(func=cmd_test)
+    return p
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    try:
+        return args.func(args)
+    except C64Error as e:
+        print(f"c64: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
