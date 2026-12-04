@@ -78,6 +78,28 @@ def test_a_screenshot_is_a_png_of_a_fully_drawn_frame(frames_build, tmp_path):
     assert len(border) == 1, f"border colours {sorted(b.hex() for b in border)}"
 
 
+def test_a_screenshot_shows_what_the_app_has_just_drawn(hello_build, tmp_path):
+    # The hello App puts an "H" in the top-left character cell, where the
+    # boot screen has a space; the PNG must show the frame drawn after that,
+    # not an earlier one.
+    prg, symbols = hello_build
+    shots = []
+
+    def scenario(s):
+        s.run_until("exec", "done")
+        shots.append(s.screenshot("h.png"))
+
+    assert run(prg, scenario, symbols=symbols, output_dir=tmp_path).verdict is Verdict.PASS
+    width, height, rows = png.decode(shots[0])
+    channels = len(rows[0]) // width
+    left, top = 32, 35  # the PAL border around the 320x200 text screen
+    cell = {
+        bytes(rows[y][x * channels:(x + 1) * channels])
+        for y in range(top, top + 8) for x in range(left, left + 8)
+    }
+    assert len(cell) == 2, f"top-left cell colours {sorted(c.hex() for c in cell)}"
+
+
 def test_a_snapshot_includes_the_reu_contents_when_the_run_has_an_reu(frames_build, tmp_path):
     prg, symbols = frames_build
     saved = []

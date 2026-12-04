@@ -1,0 +1,33 @@
+name: Test
+
+# Builds the App and runs its Scenarios headless on the Toolkit's toolchain
+# action: the pinned c64 Toolkit, its 64tass and the reference VICE.  The
+# action's tag must be the one .c64-toolkit pins (`c64 upgrade` moves both).
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: adamico/c64-coding/.github/actions/toolchain@@C64_TOOLKIT_TAG@
+
+      - name: c64 build
+        run: c64 build
+
+      - name: c64 test
+        run: c64 test
+
+      # Scenario logs, screenshots and snapshots: what the machine showed.
+      - name: Keep the Scenario output
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scenario-output
+          path: build/
+          if-no-files-found: ignore

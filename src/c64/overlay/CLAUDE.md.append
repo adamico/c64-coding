@@ -1,0 +1,11 @@
+## C64
+
+This is a C64 App, built and verified with the `c64` command (the c64 Toolkit pinned in `.c64-toolkit`). Work in the Closed Loop: change the code, then `c64 build` and `c64 test`, and judge the Verdicts yourself.
+
+- `c64 build`: assemble `src/main.asm` (64tass) and convert the Assets into `build/`.
+- `c64 test [scenario...]`: run the Scenarios in `scenarios/` headless in VICE; each ends in pass, fail or timeout.
+- `c64 run`: boot the App in a VICE window with its labels in the monitor (for the developer).
+- `c64 golden`: write Goldens; committed Goldens come only from the Golden workflow on CI's VICE.
+- `c64.toml` holds the App's settings: output, machine options, Assets and the Layout.
+
+The C64 skills (Closed Loop, debugging, Golden, explaining, Layout) explain the loop, Scenarios, Goldens and the hardware; read them before writing C64 code.

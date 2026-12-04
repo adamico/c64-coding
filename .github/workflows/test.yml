@@ -33,3 +33,43 @@ jobs:
           name: scenario-output
           path: ${{ runner.temp }}/pytest/**/build/
           if-no-files-found: ignore
+
+  # "A fresh App passes CI on its first push": lay the Overlay over an empty
+  # Project with this checkout's `c64 init`, then build it and run its
+  # Scenario and Golden on the toolchain action, as the App's own workflow
+  # would (with this checkout instead of the tag the App pins).
+  fresh-app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      # The App pins this checkout's version (pyproject.toml) in .c64-toolkit.
+      - name: c64 init in an empty Project
+        run: |
+          mkdir "$RUNNER_TEMP/fresh-app"
+          cd "$RUNNER_TEMP/fresh-app"
+          uv run --project "$GITHUB_WORKSPACE" c64 init
+
+      - uses: ./.github/actions/toolchain
+        with:
+          app: ${{ runner.temp }}/fresh-app
+          toolkit: .
+
+      - name: c64 build
+        working-directory: ${{ runner.temp }}/fresh-app
+        run: c64 build
+
+      - name: c64 test
+        working-directory: ${{ runner.temp }}/fresh-app
+        run: c64 test
+
+      - name: Keep the fresh App's output
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fresh-app-output
+          path: ${{ runner.temp }}/fresh-app/build/
+          if-no-files-found: ignore
