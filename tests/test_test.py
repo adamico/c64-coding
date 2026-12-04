@@ -56,3 +56,37 @@ def test_a_build_error_stops_before_any_scenario_runs(hello):
     assert result.returncode != 0
     assert "src/main.asm:1:" in result.stderr
     assert "pass" not in result.stdout
+
+
+SHOOTING_SCENARIOS = '''
+from c64 import Session
+
+
+def scenario_saves_its_screen_then_fails(s: Session):
+    s.run_until("exec", "done")
+    s.screenshot("screen.png")
+    s.snapshot("machine.vsf")
+    assert False, "failed on purpose"
+'''
+
+
+def test_a_failed_scenarios_screenshots_and_snapshots_stay_in_the_build_output(hello):
+    (hello / "scenarios" / "shots.py").write_text(SHOOTING_SCENARIOS)
+
+    result = c64("test", "shots", cwd=hello)
+
+    assert "fail  shots.scenario_saves_its_screen_then_fails" in result.stdout
+    output = hello / "build" / "test" / "shots.scenario_saves_its_screen_then_fails"
+    assert (output / "screen.png").read_bytes().startswith(b"\x89PNG")
+    assert (output / "machine.vsf").read_bytes().startswith(b"VICE Snapshot File")
+
+
+def test_each_run_starts_a_scenarios_output_afresh(hello):
+    output = hello / "build" / "test" / "hello.scenario_stores_the_answer"
+    output.mkdir(parents=True)
+    (output / "stale.png").write_bytes(b"from an older run")
+
+    result = c64("test", "hello.scenario_stores_the_answer", cwd=hello)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not (output / "stale.png").exists()
