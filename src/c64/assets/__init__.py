@@ -32,12 +32,13 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from c64.assets import bitmap, layout, sprites
+from c64.assets import bitmap, charset, layout, sprites
 from c64.assets.converter import Converted, Group
 from c64.errors import C64Error
 
 CONVERTERS = {
     "bitmap": bitmap.convert,
+    "charset": charset.convert,
     "sprites": sprites.convert,
 }
 
