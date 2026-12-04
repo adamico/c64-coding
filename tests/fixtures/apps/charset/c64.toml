@@ -1,0 +1,18 @@
+# A fixture App that draws a screen from one charset Asset group.
+# Its PNG is drawn by the tests (tests/pictures.py), not committed.
+[app]
+name = "charset"
+source = "src/main.asm"
+
+[tools]
+64tass = "1.60.3243"
+
+[layout]
+vic_bank = 0
+level = "$2000"
+
+[assets.level]
+kind = "charset"
+mode = "hires"
+background = "blue"
+file = "assets/level.png"
