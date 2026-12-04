@@ -16,12 +16,17 @@ def with_fakes(env):
     return {**env, "PATH": f"{FAKES}{os.pathsep}{env.get('PATH', '')}"}
 
 
-def c64(*args, cwd, env=None):
-    """Run the installed `c64` command the way a developer would (with the fake `npx`)."""
+def c64(*args, cwd, env=None, fakes=True):
+    """Run the installed `c64` command the way a developer would.
+
+    The fake `npx` comes first on PATH, even when `env` sets its own PATH,
+    unless `fakes` is false.
+    """
+    env = {**os.environ, **(env or {})}
     return subprocess.run(
         [sys.executable, "-m", "c64", *args],
         cwd=cwd,
-        env={**with_fakes(dict(os.environ)), **(env or {})},
+        env=with_fakes(env) if fakes else env,
         capture_output=True,
         text=True,
     )

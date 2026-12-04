@@ -1,0 +1,15 @@
+# A fixture App with one music Asset group placed by the Layout.
+# Its .sid is assembled by the tests (tests/sids.py), not committed.
+[app]
+name = "music"
+source = "src/main.asm"
+
+[tools]
+64tass = "1.60.3243"
+
+[layout]
+music = "$3000"
+
+[assets.music]
+kind = "music"
+files = ["assets/tune.sid"]

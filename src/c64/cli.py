@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from c64 import assets, golden, images, init, tass, vice
+from c64 import assets, golden, images, init, new, tass, upgrade, vice
 from c64.app import find_app
 from c64.errors import C64Error
 from c64.runner import Verdict, run, window_command
@@ -13,8 +13,25 @@ from c64.scenarios import find_scenarios
 from c64.symbols import read_symbols
 
 
+def cmd_new(args):
+    project = new.make_project(args.name, owner=args.owner, visibility=args.visibility)
+    print(f"c64 new: step 2 of 2, c64 init in {project}", flush=True)
+    status = init_app(project, skills=not args.no_skills)
+    print(f"{args.name} is an App: cd {args.name} && c64 test; "
+          "commit and push the Overlay when you are ready")
+    return status
+
+
+def cmd_upgrade(args):
+    return upgrade.main(Path.cwd(), args.tag, install_toolkit=not args.pin_only)
+
+
 def cmd_init(args):
-    added, appended, skipped = init.apply(Path.cwd())
+    return init_app(Path.cwd(), skills=not args.no_skills)
+
+
+def init_app(root, skills=True):
+    added, appended, skipped = init.apply(root)
     for path in added:
         print(f"added    {path}")
     for path in appended:
@@ -23,10 +40,10 @@ def cmd_init(args):
         print(f"skipped  {path} (already exists)")
     print(f"{len(added)} added, {len(appended)} appended, {len(skipped)} skipped; "
           f"the App pins the c64 Toolkit {init.toolkit_tag()} in .c64-toolkit", flush=True)
-    if args.no_skills:
+    if not skills:
         print("not installing the C64 skills (--no-skills)")
         return 0
-    if init.install_skills(Path.cwd()):
+    if init.install_skills(root):
         print(f"installed the C64 skills ({', '.join(init.SKILLS)}) "
               f"at {init.toolkit_tag()}, pinned in {init.LOCK}")
     else:
@@ -132,6 +149,16 @@ def run_scenarios(args, golden_mode):
 def parser():
     p = argparse.ArgumentParser(prog="c64", description=__doc__)
     verbs = p.add_subparsers(dest="verb", required=True, metavar="<verb>")
+    make = verbs.add_parser("new", help="make a Project with setuprepo's newproject, then c64 init it")
+    make.add_argument("name", help="the new Project, cloned into ./<name>")
+    make.add_argument("--owner", help="the GitHub owner (newproject's --owner)")
+    shown = make.add_mutually_exclusive_group()
+    shown.add_argument("--public", dest="visibility", action="store_const", const="public")
+    shown.add_argument("--private", dest="visibility", action="store_const", const="private",
+                       help="the default")
+    make.add_argument("--no-skills", action="store_true",
+                      help="skip installing the C64 skills, as for c64 init")
+    make.set_defaults(func=cmd_new, visibility="private")
     init_ = verbs.add_parser("init", help="lay the Overlay over this Project, skipping files it "
                              "already has, and install the C64 skills")
     init_.add_argument("--no-skills", action="store_true",
@@ -148,6 +175,11 @@ def parser():
     gold.add_argument("scenarios", nargs="*", metavar="scenario",
                       help="only these Scenarios or modules, as for c64 test")
     gold.set_defaults(func=cmd_golden)
+    up = verbs.add_parser("upgrade", help="move the App's Toolkit pin to a newer tag and install it")
+    up.add_argument("tag", nargs="?", help="the Toolkit tag, e.g. v0.2.0 (default: the latest)")
+    up.add_argument("--pin-only", action="store_true",
+                    help="only move the pin and the workflows; don't install the Toolkit locally")
+    up.set_defaults(func=cmd_upgrade)
     return p
 
 

@@ -17,8 +17,8 @@ def npx_calls(log):
     return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
 
 
-def init(app, *args, log, **env):
-    return c64("init", *args, cwd=app, env={"FAKE_NPX_LOG": str(log), **env})
+def init(app, *args, log, fakes=True, **env):
+    return c64("init", *args, cwd=app, env={"FAKE_NPX_LOG": str(log), **env}, fakes=fakes)
 
 
 def test_init_installs_the_c64_skills_pinned_to_this_toolkits_tag(tmp_path):
@@ -72,7 +72,7 @@ def test_init_without_npx_applies_the_overlay_and_fails_naming_npx(tmp_path):
     empty = tmp_path / "empty-path"
     empty.mkdir()
 
-    result = init(app, log=tmp_path / "npx.log", PATH=str(empty))
+    result = init(app, log=tmp_path / "npx.log", fakes=False, PATH=str(empty))
 
     assert result.returncode == 1
     assert (app / "c64.toml").is_file()
@@ -92,3 +92,18 @@ def test_init_fails_when_the_skills_install_fails_and_a_rerun_retries_it(tmp_pat
     assert retried.returncode == 0, retried.stderr
     assert len(npx_calls(log)) == 2
     assert "installed the C64 skills" in retried.stdout
+
+
+def test_new_installs_the_c64_skills_into_the_new_project(tmp_path):
+    from test_new import CLONES, fake_newproject
+
+    env, _ = fake_newproject(tmp_path, CLONES)
+    log = tmp_path / "npx.log"
+
+    new = c64("new", "space-game", cwd=tmp_path, env={**env, "FAKE_NPX_LOG": str(log)})
+
+    assert new.returncode == 0, new.stderr
+    [call] = npx_calls(log)
+    assert Path(call["cwd"]) == tmp_path / "space-game"
+    assert call["args"][3] == f"adamico/c64-coding@v{version()}"
+    assert "installed the C64 skills" in new.stdout
