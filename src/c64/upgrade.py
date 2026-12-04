@@ -1,5 +1,8 @@
 """`c64 upgrade [tag]`: move the App's Toolkit pin to a newer tag (the latest by default).
 
+`c64 build`, `test`, `golden` and `run` stop when the App's pin is not the
+installed Toolkit (check_pin).
+
 The pin lives in two places that must agree (the toolchain action checks it):
 the App's `.c64-toolkit` and the tag each workflow uses the Toolkit's
 toolchain action at.  Upgrade moves both, then installs that Toolkit tag with
@@ -49,6 +52,23 @@ def read_pin(path):
         raise C64Error(f"{path}: must hold exactly one Toolkit tag like v0.1.0, "
                        f"found {[t for _, t in tags]!r}")
     return tags[0][1], tags[0][0]
+
+
+def check_pin(root, installed):
+    """Stop unless the App at `root` pins the `installed` Toolkit tag (if it pins one).
+
+    The local `c64` and the CI action both read `.c64-toolkit`, so they can
+    never build an App with different Toolkits.
+    """
+    pin_file = Path(root) / PIN_FILE
+    if not pin_file.is_file():
+        return
+    pinned, _ = read_pin(pin_file)
+    if pinned != installed:
+        raise C64Error(
+            f"this App pins the c64 Toolkit {pinned} in {PIN_FILE}, but this c64 is {installed}; "
+            f"install the pinned one (uv tool install --force git+{toolkit_repo()}@{pinned}) "
+            "or move the pin with 'c64 upgrade'")
 
 
 def released_tags(repo):

@@ -5,24 +5,27 @@ default "goldens"), named by the Scenario: Session.assert_golden("title")
 compares against goldens/title.png.  Scenarios may share a Golden.
 
 Goldens are written only by `c64 golden`.  The guard is not an environment
-variable: `c64 golden` hands the runner a Goldens in WRITE mode, in process,
+variable: `c64 golden` hands the runner a Goldens in Mode.WRITE, in process,
 and nothing else creates one, so `c64 test` compares whatever the
-environment holds.  In WRITE mode a Scenario's screenshots are kept aside
+environment holds.  In Mode.WRITE a Scenario's screenshots are kept aside
 and become Goldens only if the Scenario passes.
 """
+import enum
 import shutil
 from pathlib import Path
 
-from c64 import png
+from c64.assets import png
 
-COMPARE = "compare"
-WRITE = "write"  # the only value that lets Goldens be written
+
+class Mode(enum.Enum):
+    COMPARE = enum.auto()
+    WRITE = enum.auto()  # the guard: the only value that lets Goldens be written
 
 
 class Goldens:
-    def __init__(self, directory, mode=COMPARE, root=None):
-        if mode not in (COMPARE, WRITE):
-            raise ValueError(f"mode must be {COMPARE!r} or {WRITE!r}, not {mode!r}")
+    def __init__(self, directory, mode=Mode.COMPARE, root=None):
+        if not isinstance(mode, Mode):  # no string or flag stands in for the guard
+            raise TypeError(f"mode must be a c64.golden.Mode, not {mode!r}")
         self.directory = Path(directory)
         self.mode = mode
         self.root = Path(root) if root else None  # for shorter messages
@@ -37,7 +40,7 @@ class Goldens:
         Raises AssertionError if the Golden is missing or any pixel differs.
         """
         golden = self.path(name)
-        if self.mode == WRITE:
+        if self.mode is Mode.WRITE:
             self.pending.append((Path(shot), golden))
             return
         if not golden.is_file():

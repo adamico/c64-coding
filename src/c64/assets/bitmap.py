@@ -29,7 +29,7 @@ For a group `title` the include defines:
 from collections import Counter
 
 from c64.assets import layout, palette, png
-from c64.assets.converter import Converted, Part
+from c64.assets.converter import Converted, Part, cell_width, mode_name
 from c64.errors import C64Error
 
 MODES = {"hires": False, "multicolour": True, "multicolor": True}
@@ -86,11 +86,11 @@ def convert(group):
 def _cells(path, file, multicolour):
     """({(cx, cy): 8 rows of C64 colours}, Counter of colours) of the PNG at `path`."""
     width, height, rows = png.read(path)
-    cell_width = 4 if multicolour else 8
-    wide = width == 2 * COLUMNS * cell_width and multicolour  # 320 wide, pixels doubled
-    if height != ROWS * 8 or width != COLUMNS * cell_width and not wide:
+    cell_w = cell_width(multicolour)
+    wide = width == 2 * COLUMNS * cell_w and multicolour  # 320 wide, pixels doubled
+    if height != ROWS * 8 or width != COLUMNS * cell_w and not wide:
         sizes = "160x200 (or 320x200 with doubled pixels)" if multicolour else "320x200"
-        raise C64Error(f"{file}: {width}x{height} pixels; a {'multicolour' if multicolour else 'hires'} "
+        raise C64Error(f"{file}: {width}x{height} pixels; a {mode_name(multicolour)} "
                        f"bitmap is {sizes}")
     step = 2 if wide else 1
     cells, counts = {}, Counter()
@@ -100,14 +100,9 @@ def _cells(path, file, multicolour):
             if wide and rows[y][x + 1] != pixel:
                 raise C64Error(f"{file}: pixels ({x}, {y}) and ({x + 1}, {y}) differ; a 320-wide "
                                "multicolour bitmap has every pixel doubled (Hardware Limit)")
-            r, g, b, a = pixel
-            c = palette.index_of((r, g, b))
-            if a != 255 or c is None:
-                what = f"not opaque (alpha {a})" if a != 255 else "not in the C64 palette"
-                raise C64Error(f"{file}: pixel ({x}, {y}): colour {palette.hex_of((r, g, b))} "
-                               f"is {what} (Hardware Limit)")
+            c = palette.colour_of(pixel, f"{file}: pixel ({x}, {y})")
             counts[c] += 1
-            cx, cy = x // step // cell_width, y // 8
+            cx, cy = x // step // cell_w, y // 8
             cells.setdefault((cx, cy), [[] for _ in range(8)])[y % 8].append(c)
     return cells, counts
 
@@ -134,13 +129,13 @@ def _encode(cell, multicolour, background, file, cx, cy):
     own = [c for c in order if c != background] if multicolour else order
     limit = 3 if multicolour else 2
     if len(own) > limit:
-        width = 4 if multicolour else 8
+        width = cell_width(multicolour)
         allowed = (f"the background ({palette.name(background)}) and 3 more" if multicolour
                    else "2 colours")
         raise C64Error(
             f"{file}: cell ({cx}, {cy}) at pixels ({cx * width}, {cy * 8})-({cx * width + width - 1}, "
             f"{cy * 8 + 7}) uses too many colours ({', '.join(palette.name(c) for c in order)}); "
-            f"a {'multicolour' if multicolour else 'hires'} cell has {allowed} (Hardware Limit)")
+            f"a {mode_name(multicolour)} cell has {allowed} (Hardware Limit)")
     if multicolour:
         bits = {background: 0, **{c: i + 1 for i, c in enumerate(own)}}
         data = bytes(_pack(row, bits, 2) for row in cell)

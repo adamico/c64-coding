@@ -29,7 +29,7 @@ first SpritePad file when `colours` is not set; every SpritePad file's
 multicolours must match the group's.
 """
 from c64.assets import palette, png, spritepad
-from c64.assets.converter import Converted
+from c64.assets.converter import Converted, cell_width, mode_name
 from c64.errors import C64Error
 
 HEIGHT = 21
@@ -101,8 +101,8 @@ def _frames(group, entry, multicolour, shared):
         raise C64Error(f"{rel}: {width} pixels wide does not split into {count} frame(s) "
                        f"of equal width (set frames in {group.where})")
     fw = width // count
-    max_w = 12 if multicolour else 24
-    kind = "multicolour" if multicolour else "hires"
+    max_w = 3 * cell_width(multicolour)  # a sprite row is 3 bytes
+    kind = mode_name(multicolour)
     if fw > max_w or height > HEIGHT:
         raise C64Error(f"{rel}: frame 0 is {fw}x{height} pixels, larger than a {kind} sprite's "
                        f"{max_w}x{HEIGHT} (Hardware Limit)")
@@ -114,15 +114,11 @@ def _frames(group, entry, multicolour, shared):
         for y in range(height):
             line = []
             for x in range(f * fw, (f + 1) * fw):
-                r, g, b, a = rows[y][x]
-                if a == 0:
+                c = palette.colour_of(rows[y][x], f"{rel}: frame {f} at pixel ({x}, {y})",
+                                      transparent=True)
+                if c is None:
                     line.append(None)
                     continue
-                c = palette.index_of((r, g, b))
-                if a != 255 or c is None:
-                    what = f"semi-transparent (alpha {a})" if a != 255 else "not in the C64 palette"
-                    raise C64Error(f"{rel}: frame {f} at pixel ({x}, {y}): colour "
-                                   f"{palette.hex_of((r, g, b))} is {what} (Hardware Limit)")
                 used.setdefault(c, (x, y))
                 line.append(c)
             indices.append(line)
@@ -149,7 +145,7 @@ def _encode(indices, multicolour, shared, own):
     out = bytearray(64)
     for y, line in enumerate(indices):
         bits = 0
-        for c in line + [None] * ((12 if multicolour else 24) - len(line)):
+        for c in line + [None] * (3 * cell_width(multicolour) - len(line)):
             if multicolour:
                 pair = 0 if c is None else 1 if c == shared[0] else 3 if c == shared[1] else 2
                 bits = bits << 2 | pair
@@ -169,7 +165,7 @@ def _spd_frames(group, entry, multicolour, shared):
     if "frames" in entry:
         raise C64Error(f"{group.where}: {rel}: frames comes from the SpritePad file; remove it")
     sprites, colours = spritepad.read(group.source(rel), rel)
-    kind = "multicolour" if multicolour else "hires"
+    kind = mode_name(multicolour)
     if multicolour and colours != shared:
         raise C64Error(f"{rel}: its multicolours are {palette.name(colours[0])} and "
                        f"{palette.name(colours[1])}, but the group's are {palette.name(shared[0])} "
@@ -178,7 +174,7 @@ def _spd_frames(group, entry, multicolour, shared):
     for f, s in enumerate(sprites):
         if s.multicolour != multicolour:
             raise C64Error(f"{rel}: frame {f} is "
-                           f"{'multicolour' if s.multicolour else 'hires'}, but the group is "
+                           f"{mode_name(s.multicolour)}, but the group is "
                            f"{kind} (set mode in {group.where})")
         if _uses_own_colour(s.data, multicolour):
             if own is not None and s.colour != own:

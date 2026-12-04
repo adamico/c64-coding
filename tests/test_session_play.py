@@ -3,7 +3,8 @@
 Each test boots the frames fixture .prg, which counts video frames and
 records the joystick and the last key, and drives it as a Scenario would.
 """
-from c64 import FIRE, UP, Verdict, png, run, snapshot
+from c64 import FIRE, UP, Verdict, run, snapshot
+from c64.assets import png
 
 
 def test_running_n_frames_advances_the_frame_counter_by_n(frames_build):
@@ -72,10 +73,10 @@ def test_a_screenshot_is_a_png_of_a_fully_drawn_frame(frames_build, tmp_path):
 
     assert run(prg, scenario, symbols=symbols, output_dir=tmp_path).verdict is Verdict.PASS
     assert shots == [tmp_path / "mid_screen.png"]
-    width, height, rows = png.decode(shots[0])
+    width, height, rows = png.read(shots[0])
     assert (width, height) == (384, 272)  # PAL, with the border
-    border = {row[:3] for row in (rows[0], rows[height // 2], rows[-1])}
-    assert len(border) == 1, f"border colours {sorted(b.hex() for b in border)}"
+    border = {row[0] for row in (rows[0], rows[height // 2], rows[-1])}
+    assert len(border) == 1, f"border colours {sorted(border)}"
 
 
 def test_a_screenshot_shows_what_the_app_has_just_drawn(hello_build, tmp_path):
@@ -90,14 +91,10 @@ def test_a_screenshot_shows_what_the_app_has_just_drawn(hello_build, tmp_path):
         shots.append(s.screenshot("h.png"))
 
     assert run(prg, scenario, symbols=symbols, output_dir=tmp_path).verdict is Verdict.PASS
-    width, height, rows = png.decode(shots[0])
-    channels = len(rows[0]) // width
+    _, _, rows = png.read(shots[0])
     left, top = 32, 35  # the PAL border around the 320x200 text screen
-    cell = {
-        bytes(rows[y][x * channels:(x + 1) * channels])
-        for y in range(top, top + 8) for x in range(left, left + 8)
-    }
-    assert len(cell) == 2, f"top-left cell colours {sorted(c.hex() for c in cell)}"
+    cell = {rows[y][x] for y in range(top, top + 8) for x in range(left, left + 8)}
+    assert len(cell) == 2, f"top-left cell colours {sorted(cell)}"
 
 
 def test_a_snapshot_includes_the_reu_contents_when_the_run_has_an_reu(frames_build, tmp_path):

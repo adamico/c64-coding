@@ -51,6 +51,13 @@ def init_app(root, skills=True):
     return 0
 
 
+def find_pinned_app():
+    """The App here, which must pin this Toolkit if it pins one (.c64-toolkit)."""
+    app = find_app()
+    upgrade.check_pin(app.root, init.toolkit_tag())
+    return app
+
+
 def cmd_tools(args):
     app = find_app()
     path = tass.ensure(app.tass_version)
@@ -84,7 +91,7 @@ def build(app):
 
 
 def cmd_build(args):
-    app = find_app()
+    app = find_pinned_app()
     build(app)
     built = [app.prg, app.labels] + ([app.image] if app.image != app.prg else [])
     names = [str(p.relative_to(app.root)) for p in built]
@@ -93,7 +100,7 @@ def cmd_build(args):
 
 
 def cmd_run(args):
-    app = find_app()
+    app = find_pinned_app()
     vice.check()
     build(app)
     cmd = window_command(app.image, app.labels, reu_kb=app.reu_kb, standard=app.standard)
@@ -104,16 +111,16 @@ def cmd_run(args):
 
 
 def cmd_test(args):
-    return run_scenarios(args, golden.COMPARE)
+    return run_scenarios(args, golden.Mode.COMPARE)
 
 
 def cmd_golden(args):
     """Run the Scenarios with their screenshots becoming the Goldens."""
-    return run_scenarios(args, golden.WRITE)
+    return run_scenarios(args, golden.Mode.WRITE)
 
 
 def run_scenarios(args, golden_mode):
-    app = find_app()
+    app = find_pinned_app()
     vice.check()
     build(app)
     scenarios = find_scenarios(app.scenarios, args.scenarios)

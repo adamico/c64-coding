@@ -1,12 +1,16 @@
-"""Read PNG files into RGBA pixels (standard library only).
+"""Read PNG files into RGBA pixels, and compare them (standard library only).
 
-Handles what image editors and scripts write for pixel art: non-interlaced
+Used both for graphics Assets and for VICE's screenshots and Goldens:
+decoding pixels, not comparing file bytes, keeps Golden checks independent
+of how a PNG was compressed.  Handles what image editors, scripts and VICE
+write: non-interlaced
 greyscale, RGB, indexed and their alpha variants, 8 bits per channel, and
 1, 2, 4 or 8 bits per pixel for indexed and greyscale images, with tRNS
 transparency.
 """
 import struct
 import zlib
+from pathlib import Path
 
 from c64.errors import C64Error
 
@@ -16,7 +20,7 @@ CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
 
 def read(path):
     """(width, height, rows), each row a list of (r, g, b, a) tuples."""
-    data = path.read_bytes()
+    data = Path(path).read_bytes()
     if not data.startswith(SIGNATURE):
         raise C64Error(f"{path}: not a PNG file")
     at, idat, palette, trns, header = len(SIGNATURE), b"", None, None, None
@@ -59,6 +63,31 @@ def read(path):
         rows.append(_pixels(line, width, depth, colour, palette, trns))
         prev = line
     return width, height, rows
+
+
+def diff(a, b):
+    """How PNGs `a` and `b` differ, in words, or "" if every pixel matches.
+
+    Pixels are compared as RGBA colours, so the PNGs' colour types and
+    compression don't matter.
+    """
+    wa, ha, rows_a = read(a)
+    wb, hb, rows_b = read(b)
+    if (wa, ha) != (wb, hb):
+        return f"size {wa}x{ha} is not {wb}x{hb}"
+    count, first = 0, None
+    for y, (ra, rb) in enumerate(zip(rows_a, rows_b)):
+        if ra == rb:
+            continue
+        for x, (pa, pb) in enumerate(zip(ra, rb)):
+            if pa != pb:
+                count += 1
+                first = first or (x, y, bytes(pa).hex(), bytes(pb).hex())
+    if not count:
+        return ""
+    x, y, ca, cb = first
+    counted = "1 pixel differs" if count == 1 else f"{count} pixels differ"
+    return f"{counted}, the first at ({x}, {y}): #{ca} vs #{cb}"
 
 
 def _unfilter(kind, line, prev, bpp):

@@ -1,6 +1,6 @@
 ## C64
 
-This is a C64 App, built and verified with the `c64` command (the c64 Toolkit pinned in `.c64-toolkit`). Work in the Closed Loop: change the code, then `c64 build` and `c64 test`, and judge the Verdicts yourself.
+This is a C64 App, built and verified with the `c64` command (the c64 Toolkit pinned in `.c64-toolkit`; `c64` stops if the installed Toolkit is not the pinned one). Work in the Closed Loop: change the code, then `c64 build` and `c64 test`, and judge the Verdicts yourself.
 
 - `c64 build`: assemble `src/main.asm` (64tass) and convert the Assets into `build/`.
 - `c64 test [scenario...]`: run the Scenarios in `scenarios/` headless in VICE; each ends in pass, fail or timeout.

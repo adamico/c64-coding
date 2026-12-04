@@ -47,3 +47,20 @@ def parse(value, where):
         if key in NAMES:
             return NAMES.index(key)
     raise C64Error(f"{where}: {value!r} is not a C64 colour (a number 0-15 or one of: {', '.join(NAMES)})")
+
+
+def colour_of(pixel, where, transparent=False):
+    """The C64 colour (0-15) of an RGBA `pixel` from a graphics Asset.
+
+    With `transparent`, a fully transparent pixel (alpha 0) is allowed and
+    gives None.  Any other pixel must be opaque and on the palette, or this
+    raises C64Error naming `where` (the file and the pixel) and the colour.
+    """
+    r, g, b, a = pixel
+    if a == 0 and transparent:
+        return None
+    c = index_of((r, g, b))
+    if a != 255 or c is None:
+        what = f"not opaque (alpha {a})" if a != 255 else "not in the C64 palette"
+        raise C64Error(f"{where}: colour {hex_of((r, g, b))} is {what} (Hardware Limit)")
+    return c

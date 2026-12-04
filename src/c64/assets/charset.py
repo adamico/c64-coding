@@ -38,7 +38,7 @@ numbering is not kept).  Mode, background and shared colours come from the
 file, so the group must not set them; colour RAM values are the file's.
 """
 from c64.assets import charpad, palette, png
-from c64.assets.converter import Converted
+from c64.assets.converter import Converted, cell_width, mode_name
 from c64.errors import C64Error
 
 MODES = {"hires": False, "multicolour": True, "multicolor": True}
@@ -60,7 +60,7 @@ def convert(group):
         cells, width, height, multicolour, background, shared = charpad.read(group.source(rel), rel)
         if not multicolour:
             shared = []
-        mode = "multicolour" if multicolour else "hires"
+        mode = mode_name(multicolour)
     else:
         mode, multicolour, background, shared = _settings(group)
         cells, width, height = _cells(group, rel, multicolour, background, shared)
@@ -119,8 +119,8 @@ def _cells(group, rel, multicolour, background, shared):
     """([(8-byte pattern, colour RAM value) per cell, row by row], width, height in cells)."""
     path = group.source(rel)
     width, height, rows = png.read(path)
-    cell_w = 4 if multicolour else 8
-    kind = "multicolour" if multicolour else "hires"
+    cell_w = cell_width(multicolour)
+    kind = mode_name(multicolour)
     if width % cell_w or height % 8:
         raise C64Error(f"{rel}: {width}x{height} pixels is not a whole number of {kind} "
                        f"character cells ({cell_w}x8 pixels each)")
@@ -136,20 +136,16 @@ def _cell(rel, rows, col, row, cell_w, multicolour, background, shared):
     indices = []
     for y in range(row * 8, row * 8 + 8):
         for x in range(col * cell_w, col * cell_w + cell_w):
-            r, g, b, a = rows[y][x]
-            if a == 0:
+            c = palette.colour_of(rows[y][x], f"{rel}: cell ({col}, {row}) at pixel ({x}, {y})",
+                                  transparent=True)
+            if c is None:
                 indices.append(background)
                 continue
-            c = palette.index_of((r, g, b))
-            if a != 255 or c is None:
-                what = f"semi-transparent (alpha {a})" if a != 255 else "not in the C64 palette"
-                raise C64Error(f"{rel}: cell ({col}, {row}) at pixel ({x}, {y}): colour "
-                               f"{palette.hex_of((r, g, b))} is {what} (Hardware Limit)")
             used.setdefault(c, (x, y))
             indices.append(c)
     fixed = [background] + shared
     mine = [c for c in used if c not in fixed]
-    kind = "multicolour" if multicolour else "hires"
+    kind = mode_name(multicolour)
     if len(mine) > 1:
         found = ", ".join(f"{palette.name(c)} at ({x}, {y})" for c, (x, y) in used.items())
         allowed = ", ".join(palette.name(c) for c in fixed)

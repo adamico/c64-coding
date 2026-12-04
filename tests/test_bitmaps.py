@@ -50,12 +50,10 @@ def stripes(x, y):
 
 def screen_of(shot):
     """The 320x200 bitmap area of a PAL screenshot, as rows of (r, g, b)."""
-    from c64 import png
+    from c64.assets import png
 
-    width, _, rows = png.decode(shot)
-    channels = len(rows[0]) // width
-    return [[tuple(rows[35 + y][(32 + x) * channels:(32 + x) * channels + 3]) for x in range(320)]
-            for y in range(200)]
+    _, _, rows = png.read(shot)
+    return [[rows[35 + y][32 + x][:3] for x in range(320)] for y in range(200)]
 
 
 @pytest.fixture

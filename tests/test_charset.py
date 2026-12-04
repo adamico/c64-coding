@@ -143,19 +143,18 @@ def test_the_golden_shows_the_picture_double_wide_inside_a_blue_border():
     # the converter.  VICE renders the palette its own way, so each C64 colour
     # must appear as one RGB value of its own wherever the picture has it.
     from conftest import FIXTURES
-    from c64 import png
+    from c64.assets import png
 
-    width, height, rows = png.decode(FIXTURES / "apps" / "charset" / "goldens" / "level.png")
+    width, height, rows = png.read(FIXTURES / "apps" / "charset" / "goldens" / "level.png")
     assert (width, height) == (384, 272)
     expected = [["b"] * width for _ in range(height)]
     for y, line in enumerate(scene()):
         for x, px in enumerate(line):
             expected[SCREEN[1] + y][SCREEN[0] + 2 * x:SCREEN[0] + 2 * x + 2] = [px, px]
-    bpp = len(rows[0]) // width
     rendered, wrong = {}, []
     for y in range(height):
         for x in range(width):
-            rgb = rows[y][x * bpp:x * bpp + 3]
+            rgb = rows[y][x][:3]
             if rendered.setdefault(expected[y][x], rgb) != rgb:
                 wrong.append((x, y))
     assert not wrong, f"{len(wrong)} pixels differ, first at {wrong[:5]}"

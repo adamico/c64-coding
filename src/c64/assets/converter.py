@@ -80,3 +80,13 @@ class Converted:
     # Called with {group name: Converted} once every group is converted, for a
     # group that changes another's data (a sound-effect group borrowing a voice).
     link: Callable[[dict], None] | None = None
+
+
+def mode_name(multicolour):
+    """How messages name a graphics mode."""
+    return "multicolour" if multicolour else "hires"
+
+
+def cell_width(multicolour):
+    """PNG pixels across one 8-bit byte of graphics: 4 double-wide pixels, or 8."""
+    return 4 if multicolour else 8

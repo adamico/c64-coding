@@ -2,7 +2,7 @@
 import struct
 import zlib
 
-from c64 import png
+from c64.assets import png
 from conftest import c64
 
 GOLDEN_SCENARIOS = '''
@@ -37,9 +37,8 @@ def test_c64_golden_writes_the_golden_that_c64_test_then_matches(hello):
 
 
 def write_rgb_png(path, width, height, rows):
-    """An 8-bit RGB PNG, written independently of the Toolkit (alpha dropped)."""
-    channels = len(rows[0]) // width
-    rows = [b"".join(row[x * channels:x * channels + 3] for x in range(width)) for row in rows]
+    """An 8-bit RGB PNG of rows of (r, g, b, a), written independently of the Toolkit (alpha dropped)."""
+    rows = [bytes(c for pixel in row for c in pixel[:3]) for row in rows]
     def chunk(kind, body):
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
     raw = b"".join(b"\0" + row for row in rows)
@@ -55,10 +54,9 @@ def test_a_screen_differing_from_its_golden_by_one_pixel_fails(hello):
     with_golden_scenario(hello)
     assert c64("golden", "screens", cwd=hello).returncode == 0
     golden = hello / "goldens" / "hello.png"
-    width, height, rows = png.decode(golden)
-    row = bytearray(rows[100])
-    row[200 * len(row) // width] ^= 0xFF  # the red of pixel (200, 100)
-    rows[100] = bytes(row)
+    width, height, rows = png.read(golden)
+    r, g, b, a = rows[100][200]
+    rows[100][200] = (r ^ 0xFF, g, b, a)  # change the red of pixel (200, 100)
     write_rgb_png(golden, width, height, rows)
 
     result = c64("test", "screens", cwd=hello)
@@ -101,13 +99,13 @@ def test_c64_test_leaves_a_differing_golden_alone(hello):
     with_golden_scenario(hello)
     golden = hello / "goldens" / "hello.png"
     golden.parent.mkdir()
-    write_rgb_png(golden, 1, 1, [b"\0\0\0"])
+    write_rgb_png(golden, 1, 1, [[(0, 0, 0, 255)]])
 
     result = c64("test", "screens", cwd=hello, env=GOLDEN_WRITING_ENVIRONMENT)
 
     assert "fail  screens.scenario_shows_hello" in result.stdout
     assert "size 384x272 is not 1x1" in result.stdout
-    assert png.decode(golden)[:2] == (1, 1)
+    assert png.read(golden)[:2] == (1, 1)
 
 
 FAILING_GOLDEN_SCENARIOS = '''
