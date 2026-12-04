@@ -47,6 +47,7 @@ def build(app):
 
 
 def test_repeated_cells_share_one_character_and_the_map_reproduces_the_image(charset):
+    configure(charset, 'mode = "hires"\nbackground = "blue"')
     # The third cell is the first one's shape in another colour: same character, own colour.
     write_png(charset / "assets" / "level.png",
               tiles(diagonal("r"), bar("y"), diagonal("w"), bar("y")))
@@ -76,6 +77,7 @@ def assert_build_fails(app, *fragments):
 
 
 def test_a_png_needing_more_than_256_characters_fails_with_the_count_named(charset):
+    configure(charset, 'mode = "hires"\nbackground = "blue"')
     # Cell n shows n in binary on its top two rows: 257 cells, 257 shapes.
     def shape(n):
         return [format(n & 0xFF, "08b").replace("0", "b").replace("1", "w"),
@@ -91,6 +93,7 @@ def test_a_png_needing_more_than_256_characters_fails_with_the_count_named(chars
 
 
 def test_a_cell_with_too_many_colours_fails_with_its_coordinates_and_colours(charset):
+    configure(charset, 'mode = "hires"\nbackground = "blue"')
     clash = ["r" + "b" * 6 + "y"] + ["b" * 8] * 7  # red and yellow in one hires cell
     write_png(charset / "assets" / "level.png", tiles(bar("w"), clash) + tiles(bar("w"), bar("w")))
 
@@ -124,26 +127,28 @@ def scene():
 SCREEN = (32, 35)  # where the 320x200 display sits in a PAL screenshot
 
 
-def test_a_scenario_shows_the_generated_charset_and_map_as_the_picture(charset, tmp_path):
-    from c64 import png
-
-    picture = scene()
-    write_png(charset / "assets" / "level.png", picture)
-    configure(charset, 'mode = "multicolour"\nbackground = "blue"\ncolours = ["dark grey", "white"]')
+def test_a_scenario_using_the_charset_and_map_matches_its_golden(charset):
+    write_png(charset / "assets" / "level.png", scene())
 
     result = c64("test", cwd=charset)
 
     assert result.returncode == 0, result.stdout + result.stderr
+    assert "pass  screen.scenario_the_level_is_drawn" in result.stdout
     include = (charset / "build" / "assets" / "assets.asm").read_text()
     assert "level_characters = 4" in include, include
-    shot = charset / "build" / "test" / "screen.scenario_the_level_is_drawn" / "level.png"
-    width, height, rows = png.decode(shot)
+
+
+def test_the_golden_shows_the_picture_double_wide_inside_a_blue_border():
+    # The Golden was written by `c64 golden`; this checks it independently of
+    # the converter.  VICE renders the palette its own way, so each C64 colour
+    # must appear as one RGB value of its own wherever the picture has it.
+    from conftest import FIXTURES
+    from c64 import png
+
+    width, height, rows = png.decode(FIXTURES / "apps" / "charset" / "goldens" / "level.png")
     assert (width, height) == (384, 272)
-    # Expected: the PNG, each pixel double-wide, inside a blue border.  VICE
-    # renders the palette its own way, so the screenshot must show each
-    # C64 colour as one RGB value of its own, wherever the picture has it.
     expected = [["b"] * width for _ in range(height)]
-    for y, line in enumerate(picture):
+    for y, line in enumerate(scene()):
         for x, px in enumerate(line):
             expected[SCREEN[1] + y][SCREEN[0] + 2 * x:SCREEN[0] + 2 * x + 2] = [px, px]
     bpp = len(rows[0]) // width
