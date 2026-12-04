@@ -91,3 +91,55 @@ def write_d64(prg, d64, name):
     image[at:at + 256] = bam
 
     Path(d64).write_bytes(image)
+
+
+# --- CRT --------------------------------------------------------------------
+
+BOOT = Path(__file__).with_name("cartridge.asm")
+BANK = 0x2000
+MAGIC_DESK = 19
+BASIC_START = 0x0801
+IO = 0xD000
+
+
+def write_crt(tass, prg, crt, name):
+    """Write `prg` into a Magic Desk cartridge at `crt` that boots and RUNs it.
+
+    `tass` is the 64tass binary that assembles the boot routine.
+    """
+    data = Path(prg).read_bytes()
+    load, body = int.from_bytes(data[:2], "little"), data[2:]
+    end = load + len(body)
+    if load != BASIC_START or not body:
+        raise C64Error(f"{prg}: a cartridge needs a program with a BASIC stub at $0801, "
+                       f"not one loading at ${load:04x}")
+    if end > IO:
+        raise C64Error(f"{prg}: a cartridge program must end below $d000, "
+                       f"but ${load:04x}-${end - 1:04x} runs into the I/O area")
+    with tempfile.TemporaryDirectory(prefix="c64-crt-") as work:
+        work = Path(work)
+        (work / "crt.asm").write_text(
+            f"LOAD = ${load:04x}\nLENGTH = ${len(body):04x}\nEND = ${end:04x}\n"
+            f'.include "{BOOT}"\n'
+        )
+        result = subprocess.run(
+            [str(tass), "--quiet", "--nostart", "-o", "boot.bin", "crt.asm"],
+            cwd=work, capture_output=True, text=True,
+        )
+        if result.returncode != 0:
+            raise C64Error(f"64tass failed on the cartridge boot routine:\n"
+                           f"{(result.stderr + result.stdout).rstrip()}")
+        rom = (work / "boot.bin").read_bytes() + body
+    rom += b"\xff" * (-len(rom) % BANK)
+
+    header = struct.pack(
+        ">16sIHHBB6x32s", b"C64 CARTRIDGE   ", 0x40, 0x0100, MAGIC_DESK,
+        0, 1,  # EXROM active, GAME inactive: 8 KiB at $8000
+        name.upper().encode("ascii", "replace")[:32],
+    )
+    chips = b"".join(
+        struct.pack(">4sIHHHH", b"CHIP", 0x10 + BANK, 0, bank, 0x8000, BANK)
+        + rom[bank * BANK:(bank + 1) * BANK]
+        for bank in range(len(rom) // BANK)
+    )
+    Path(crt).write_bytes(header + chips)

@@ -36,3 +36,45 @@ def test_an_unknown_format_fails_naming_the_choices(hello):
 
     assert result.returncode != 0
     assert "format" in result.stderr and '"d64"' in result.stderr and '"crt"' in result.stderr
+
+
+def test_crt_output_builds_a_cartridge_that_scenarios_boot(hello):
+    set_format(hello, "crt")
+
+    built = c64("build", cwd=hello)
+    tested = c64("test", cwd=hello)
+
+    assert built.returncode == 0, built.stderr
+    assert "build/hello.crt" in built.stdout
+    crt = (hello / "build" / "hello.crt").read_bytes()
+    assert crt[:16] == b"C64 CARTRIDGE   "
+    assert (hello / "build" / "hello.prg").is_file()
+    assert tested.returncode == 0, tested.stdout + tested.stderr
+    log = (hello / "build" / "test" / "hello.scenario_stores_the_answer.log").read_text()
+    assert "hello.crt" in log and "AUTOSTART" not in log
+
+
+def test_a_cartridge_carries_a_program_bigger_than_a_bank_and_gets_out_of_its_way(hello):
+    set_format(hello, "crt")
+    source = hello / "src" / "main.asm"
+    source.write_text(source.read_text() + "        .fill 34000, $ea\nlast    .byte $5a\n")
+    (hello / "scenarios" / "big.py").write_text(
+        "def scenario_finds_the_last_byte(s):\n"
+        "    s.run_until('exec', 'done')\n"
+        "    assert s.addr('last') > 0x8000\n"
+        "    assert s.read_byte('last') == 0x5a, 'last byte not copied, or cartridge still on'\n"
+    )
+
+    result = c64("test", "big", cwd=hello)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_a_cartridge_needs_a_program_with_a_basic_stub(hello):
+    set_format(hello, "crt")
+    (hello / "src" / "main.asm").write_text("        * = $c000\n        rts\n")
+
+    result = c64("build", cwd=hello)
+
+    assert result.returncode != 0
+    assert "BASIC stub at $0801" in result.stderr and "$c000" in result.stderr
