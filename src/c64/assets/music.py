@@ -45,7 +45,7 @@ class Tune:
 
 
 def convert(group):
-    data, out = bytearray(), Converted(data=b"")
+    data, out = bytearray(), Converted(data=b"", sid_writers=[])
     for entry in _files(group):
         rel = entry["path"]
         name = group.label_for(rel)
@@ -66,6 +66,7 @@ def convert(group):
         moved = relocate.relocate(tune, start, rel)
         offset = len(data)
         data += moved.data
+        out.sid_writers += sorted(offset + w for w in moved.sid_writers)
         out.labels[name] = offset
         out.labels[f"{name}_init"] = offset + tune.init - tune.load
         out.labels[f"{name}_play"] = offset + tune.play - tune.load

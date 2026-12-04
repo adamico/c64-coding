@@ -9,6 +9,7 @@ pipeline does the rest: Layout checks, the generated 64tass include, and
 merging the bytes into the program.
 """
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -73,3 +74,9 @@ class Converted:
     graphics: bool = False  # the VIC-II reads it, so the VIC bank rules apply
     comments: list[str] = field(default_factory=list)        # lines for the include's header
     parts: list[Part] = field(default_factory=list)          # data placed apart from the group
+    # Music: offsets of the player's instructions that write the SID, so a
+    # sound-effect group can redirect them (see c64.assets.sfx).
+    sid_writers: list[int] | None = None
+    # Called with {group name: Converted} once every group is converted, for a
+    # group that changes another's data (a sound-effect group borrowing a voice).
+    link: Callable[[dict], None] | None = None

@@ -114,6 +114,7 @@ class CPU:
         self.sp = 0xFF
         self.n = self.v = self.d = self.i = self.z = self.c = 0
         self.pc = 0
+        self.at = 0                   # the instruction running
 
     # ----------------------------------------------------------- memory
 
@@ -128,7 +129,7 @@ class CPU:
         if IO[0] <= addr < IO[1]:
             if SID[0] <= addr < SID[1]:
                 self.sid.append((addr & 0x1F, value))
-                self.sid_writers.add(self.pc)
+                self.sid_writers.add(self.at)
             return
         self.mem[addr] = value
         self.tag[addr] = tag
@@ -174,6 +175,7 @@ class CPU:
             raise PlayerError(f"it uses opcode ${op:02x} at ${pc:04x}, not a documented 6502 instruction")
         name, mode = OPCODES[op]
         self.executed.add(pc)
+        self.at = pc
         self.pc = (pc + LENGTH[mode]) & 0xFFFF
         ea = None
         if mode == IMM:

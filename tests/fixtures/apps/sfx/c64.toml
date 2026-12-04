@@ -1,0 +1,23 @@
+# A fixture App that plays a .sid Asset and triggers sound effects from a
+# text table; the effects borrow voice 3 from the music while they play.
+# Its .sid is assembled by the tests (tests/sids.py), not committed.
+[app]
+name = "sfx"
+source = "src/main.asm"
+
+[tools]
+64tass = "1.60.3243"
+
+[layout]
+music = "$3000"
+sfx = "$3300"
+
+[assets.music]
+kind = "music"
+files = ["assets/tune.sid"]
+
+[assets.sfx]
+kind = "sfx"
+files = ["assets/effects.sfx"]
+music = "music"
+voice = 3
