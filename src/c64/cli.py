@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 
-from c64 import images, tass, vice
+from c64 import golden, images, tass, vice
 from c64.app import find_app
 from c64.errors import C64Error
 from c64.runner import Verdict, run, window_command
@@ -57,11 +57,21 @@ def cmd_run(args):
 
 
 def cmd_test(args):
+    return run_scenarios(args, golden.COMPARE)
+
+
+def cmd_golden(args):
+    """Run the Scenarios with their screenshots becoming the Goldens."""
+    return run_scenarios(args, golden.WRITE)
+
+
+def run_scenarios(args, golden_mode):
     app = find_app()
     vice.check()
     build(app)
     scenarios = find_scenarios(app.scenarios, args.scenarios)
     symbols = read_symbols(app.labels)
+    goldens = golden.Goldens(app.goldens, golden_mode, root=app.root)
     log_dir = app.build_dir / "test"
     log_dir.mkdir(parents=True, exist_ok=True)
     failed = 0
@@ -73,6 +83,7 @@ def cmd_test(args):
             outcome = run(
                 app.image, scenario.func, symbols=symbols,
                 log=log_dir / f"{scenario.name}.log", output_dir=output_dir,
+                goldens=goldens,
                 reu_kb=app.reu_kb, standard=app.standard, limit=app.cycle_limit,
             )
         except RuntimeError as e:  # the emulator itself failed; no Verdict
@@ -80,6 +91,10 @@ def cmd_test(args):
         line = f"{outcome.verdict}  {scenario.name}"
         print(f"{line}: {outcome.reason}" if outcome.reason else line, flush=True)
         failed += outcome.verdict is not Verdict.PASS
+        if outcome.verdict is Verdict.PASS:  # only a passing run makes Goldens
+            for path in goldens.write_pending():
+                print(f"  wrote {goldens.show(path)}", flush=True)
+        goldens.discard_pending()
     print(f"{len(scenarios) - failed} of {len(scenarios)} Scenarios passed")
     return 1 if failed else 0
 
@@ -94,6 +109,10 @@ def parser():
     test.add_argument("scenarios", nargs="*", metavar="scenario",
                       help='only these Scenarios or modules, e.g. "hello" or "hello.scenario_boots"')
     test.set_defaults(func=cmd_test)
+    gold = verbs.add_parser("golden", help="run the Scenarios and write their screenshots as the Goldens")
+    gold.add_argument("scenarios", nargs="*", metavar="scenario",
+                      help="only these Scenarios or modules, as for c64 test")
+    gold.set_defaults(func=cmd_golden)
     return p
 
 

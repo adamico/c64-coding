@@ -61,3 +61,43 @@ def decode(path):
     if colour == 3:
         rows = [b"".join(palette[i * 3:i * 3 + 3] for i in row) for row in rows]
     return width, height, rows
+
+
+
+def diff(a, b):
+    """How PNGs `a` and `b` differ, in words, or "" if every pixel matches.
+
+    Pixels are compared as RGBA colours, so the PNGs' colour types and
+    compression don't matter.
+    """
+    wa, ha, rows_a = decode(a)
+    wb, hb, rows_b = decode(b)
+    if (wa, ha) != (wb, hb):
+        return f"size {wa}x{ha} is not {wb}x{hb}"
+    count, first = 0, None
+    for y, (ra, rb) in enumerate(zip(rows_a, rows_b)):
+        if ra == rb:
+            continue
+        pa, pb = _rgba(ra, wa), _rgba(rb, wb)
+        for x in range(wa):
+            if pa[x] != pb[x]:
+                count += 1
+                first = first or (x, y, pa[x].hex(), pb[x].hex())
+    if not count:
+        return ""
+    x, y, ca, cb = first
+    counted = "1 pixel differs" if count == 1 else f"{count} pixels differ"
+    return f"{counted}, the first at ({x}, {y}): #{ca} vs #{cb}"
+
+
+def _rgba(row, width):
+    """A decoded row as a list of 4-byte RGBA pixels."""
+    channels = len(row) // width
+    pixels = [row[x * channels:(x + 1) * channels] for x in range(width)]
+    if channels == 1:
+        return [bytes((g, g, g, 255)) for (g,) in pixels]
+    if channels == 2:
+        return [bytes((g, g, g, alpha)) for g, alpha in pixels]
+    if channels == 3:
+        return [p + b"\xff" for p in pixels]
+    return pixels
