@@ -9,7 +9,23 @@ on:
   pull_request:
 
 jobs:
+  # Builds 64tass and VICE (and fills uv's cache) once, before the jobs that
+  # need them.  Without it both jobs build the same tools in parallel and race
+  # to save the same cache keys, and the loser's save fails.  On a warm cache
+  # this job only restores and finishes in seconds.
+  tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/toolchain
+        with:
+          app: tests/fixtures/apps/hello
+          toolkit: .
+
   test:
+    needs: tools
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -39,6 +55,7 @@ jobs:
   # Scenario and Golden on the toolchain action, as the App's own workflow
   # would (with this checkout instead of the tag the App pins).
   fresh-app:
+    needs: tools
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
