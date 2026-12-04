@@ -1,11 +1,12 @@
 """The `c64` command: the single build, run and test surface for an App."""
 import argparse
+import subprocess
 import sys
 
 from c64 import tass, vice
 from c64.app import find_app
 from c64.errors import C64Error
-from c64.runner import Verdict, run
+from c64.runner import Verdict, run, window_command
 from c64.scenarios import find_scenarios
 from c64.symbols import read_symbols
 
@@ -33,6 +34,17 @@ def cmd_build(args):
     build(app)
     print(f"built {app.prg.relative_to(app.root)} and {app.labels.relative_to(app.root)}")
     return 0
+
+
+def cmd_run(args):
+    app = find_app()
+    vice.check()
+    build(app)
+    cmd = window_command(app.prg, app.labels, reu_kb=app.reu_kb, standard=app.standard)
+    try:
+        return subprocess.run(cmd).returncode
+    except OSError as e:
+        raise C64Error(f"cannot start {cmd[0]}: {e}") from e
 
 
 def cmd_test(args):
@@ -65,6 +77,7 @@ def parser():
     verbs = p.add_subparsers(dest="verb", required=True, metavar="<verb>")
     verbs.add_parser("tools", help="build the 64tass version this App pins").set_defaults(func=cmd_tools)
     verbs.add_parser("build", help="assemble the App into a .prg and a VICE label file").set_defaults(func=cmd_build)
+    verbs.add_parser("run", help="build the App and boot it in a VICE window, labels in the monitor").set_defaults(func=cmd_run)
     test = verbs.add_parser("test", help="build the App and run its Scenarios headless in VICE")
     test.add_argument("scenarios", nargs="*", metavar="scenario",
                       help='only these Scenarios or modules, e.g. "hello" or "hello.scenario_boots"')

@@ -6,7 +6,7 @@
 
     [machine]
     standard = "pal"          # or "ntsc"
-    reu_kb = 0                # REU size in KiB, 0 for none
+    reu_kb = 0                # REU size in KiB (128 ... 16384), 0 for none
 
     [tools]
     64tass = "1.60.3243"      # the 64tass version this App pins
@@ -24,6 +24,7 @@ from c64.errors import C64Error
 CONFIG = "c64.toml"
 DEFAULT_64TASS = "1.60.3243"
 DEFAULT_CYCLE_LIMIT = 40_000_000
+REU_SIZES = (0, 128, 256, 512, 1024, 2048, 4096, 8192, 16384)  # KiB; 0 is none
 
 
 @dataclass(frozen=True)
@@ -76,12 +77,16 @@ def load_app(root):
     standard = machine.get("standard", "pal")
     if standard not in ("pal", "ntsc"):
         raise C64Error(f"{path}: [machine] standard must be \"pal\" or \"ntsc\", not {standard!r}")
+    reu_kb = machine.get("reu_kb", 0)
+    if reu_kb not in REU_SIZES:
+        sizes = ", ".join(map(str, REU_SIZES[1:]))
+        raise C64Error(f"{path}: [machine] reu_kb must be 0 (no REU) or one of {sizes}, not {reu_kb!r}")
     return App(
         root=root,
         name=app["name"],
         source=root / app.get("source", "src/main.asm"),
         standard=standard,
-        reu_kb=int(machine.get("reu_kb", 0)),
+        reu_kb=reu_kb,
         tass_version=str(tools.get("64tass", DEFAULT_64TASS)),
         scenarios=root / test.get("scenarios", "scenarios"),
         cycle_limit=int(test.get("cycle_limit", DEFAULT_CYCLE_LIMIT)),
