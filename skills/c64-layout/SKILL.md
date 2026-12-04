@@ -72,6 +72,8 @@ Each group's labels and constants are generated into `build/assets/assets.asm`, 
 
 **Music** tunes are moved by whole 256-byte pages, so each keeps the low address byte it was composed for: a tune made at `$1000` goes to a `$xx00` address. Several files in one group sit back to back. RSID files, tunes that write outside their own memory, and players using undocumented opcodes are refused. The include's comments list the zero page each player uses: keep the App off it. Call `<tune>_init` once with the song in A (`lda #theme_start_song`), then `<tune>_play` once a frame from the raster interrupt.
 
+**Making a tune**: GoatTracker 2 and its fork [GTUltra](https://github.com/jpage8580/GTUltra/releases) (Linux, macOS and Windows builds) export what the build needs. Press F9 to pack and relocate. Choose a `$xx00` start address (the default `$1000` is fine), set two consecutive zero-page bytes the App doesn't use (the default `$fc-$fd` overlaps the free `$fb-$fe`), and save as SID. Leave "zeropage ghostregs" off: with it the player never writes the SID itself, so it is silent and sound effects can't borrow a voice. Leave the player's own "sound effect support" off too, and use the sfx group below.
+
 **Sound effects** are text tables (`#` starts a comment); `steps` may run over several lines:
 
 ```
