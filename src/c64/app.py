@@ -3,6 +3,9 @@
     [app]
     name = "hello"            # build/hello.prg and build/hello.lbl
     source = "src/main.asm"   # the file handed to 64tass
+    format = "prg"            # what the App ships as, and what Scenarios boot:
+                              # "prg", "d64" (build/hello.d64) or "crt"
+                              # (build/hello.crt); the .prg is always built
 
     [machine]
     standard = "pal"          # or "ntsc"
@@ -24,6 +27,7 @@ from c64.errors import C64Error
 CONFIG = "c64.toml"
 DEFAULT_64TASS = "1.60.3243"
 DEFAULT_CYCLE_LIMIT = 40_000_000
+FORMATS = ("prg", "d64", "crt")
 
 
 @dataclass(frozen=True)
@@ -31,6 +35,7 @@ class App:
     root: Path
     name: str
     source: Path
+    format: str = "prg"
     standard: str = "pal"
     reu_kb: int = 0
     tass_version: str = DEFAULT_64TASS
@@ -49,6 +54,11 @@ class App:
     def labels(self):
         """The VICE label file 64tass writes beside the program."""
         return self.build_dir / f"{self.name}.lbl"
+
+    @property
+    def image(self):
+        """What the App ships as and Scenarios boot: the .prg, .d64 or .crt."""
+        return self.build_dir / f"{self.name}.{self.format}"
 
 
 def find_app(start=None):
@@ -76,10 +86,15 @@ def load_app(root):
     standard = machine.get("standard", "pal")
     if standard not in ("pal", "ntsc"):
         raise C64Error(f"{path}: [machine] standard must be \"pal\" or \"ntsc\", not {standard!r}")
+    fmt = app.get("format", "prg")
+    if fmt not in FORMATS:
+        choices = ", ".join(f'"{f}"' for f in FORMATS)
+        raise C64Error(f"{path}: [app] format must be one of {choices}, not {fmt!r}")
     return App(
         root=root,
         name=app["name"],
         source=root / app.get("source", "src/main.asm"),
+        format=fmt,
         standard=standard,
         reu_kb=int(machine.get("reu_kb", 0)),
         tass_version=str(tools.get("64tass", DEFAULT_64TASS)),

@@ -2,7 +2,7 @@
 import argparse
 import sys
 
-from c64 import tass, vice
+from c64 import images, tass, vice
 from c64.app import find_app
 from c64.errors import C64Error
 from c64.runner import Verdict, run
@@ -21,17 +21,25 @@ def build(app):
     """Assemble `app`, building its pinned 64tass first if needed."""
     if not app.source.is_file():
         raise C64Error(f"{app.source}: no such source file (see [app] source in c64.toml)")
+    for fmt in ("d64", "crt"):  # no stale image from an earlier format or build
+        (app.build_dir / f"{app.name}.{fmt}").unlink(missing_ok=True)
     warnings = tass.assemble(
         tass.ensure(app.tass_version), app.source, app.prg, app.labels, cwd=app.root
     )
     if warnings:
         print(warnings.rstrip(), file=sys.stderr)
+    if app.format == "d64":
+        images.write_d64(app.prg, app.image, app.name)
+    elif app.format == "crt":
+        images.write_crt(tass.ensure(app.tass_version), app.prg, app.image, app.name)
 
 
 def cmd_build(args):
     app = find_app()
     build(app)
-    print(f"built {app.prg.relative_to(app.root)} and {app.labels.relative_to(app.root)}")
+    built = [app.prg, app.labels] + ([app.image] if app.image != app.prg else [])
+    names = [str(p.relative_to(app.root)) for p in built]
+    print(f"built {', '.join(names[:-1])} and {names[-1]}")
     return 0
 
 
@@ -47,7 +55,7 @@ def cmd_test(args):
     for scenario in scenarios:
         try:
             outcome = run(
-                app.prg, scenario.func, symbols=symbols,
+                app.image, scenario.func, symbols=symbols,
                 log=log_dir / f"{scenario.name}.log",
                 reu_kb=app.reu_kb, standard=app.standard, limit=app.cycle_limit,
             )
