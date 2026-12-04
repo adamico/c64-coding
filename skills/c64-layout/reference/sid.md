@@ -58,6 +58,4 @@ Random numbers: voice 3 frequency `$ffff`, control `$80` (noise), then read `$d4
 
 ## Music and effects in an App
 
-<!-- PLACEHOLDER (issue #14): sound effects. Describe the Toolkit's sound-effect routine and which voice it borrows once #14 is merged. -->
-
-Music comes from `.sid` files placed by the Layout (`c64-layout` skill): call `<tune>_init` with the song in A once, and `<tune>_play` once a frame from the raster interrupt. The Toolkit's sound effects are not documented yet; an effect written by hand must not write a voice the tune is using in the same frame.
+Music comes from `.sid` files and sound effects from text tables, both Asset groups placed by the Layout: see the `c64-layout` skill's [Music and sound effects](../SKILL.md#music-and-sound-effects). An effect that borrows a voice from the music gets it whole while it plays; anything else written to the SID by hand must keep off the voices the tune uses.

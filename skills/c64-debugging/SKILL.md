@@ -64,6 +64,7 @@ Keep to these. Resuming is the Session's job: `x` only as in the raster recipe a
 - **Timeout at the first label**: the label is misspelt (names are exact strings, scoped ones `outer:inner`), the code never runs (a `.proc` nobody calls is not assembled), or the program crashed before it: stop at `start` and step.
 - **Screen wrong, memory right**: VIC-II setup. `io d000` shows the screen and charset addresses and mode the VIC-II is really using; compare with the plan in `c64.toml` (`c64-layout` skill).
 - **Works once, then breaks**: an interrupt handler not acknowledging (`$d019` for the VIC-II, reading `$dc0d` for CIA 1), clobbering registers, or zero page shared with the KERNAL or a music player (the Asset include lists a player's zero page).
+- **Music silent once sound effects are added**: with `music` set on the sfx group, the player writes to a copy that only `sfx_update` sends to the SID; call it every frame after `<tune>_play`. Check with `s.run_until("exec", "sfx_update")`.
 - **Timing**: a raster effect drifting or flickering. Count cycles with the `r` stopwatch at two stops, against [reference/6502-timing.md](reference/6502-timing.md).
 
 For a register's meaning, use the hardware references: [VIC-II](../c64-layout/reference/vic-ii.md), [CIA](../c64-layout/reference/cia.md), [SID](../c64-layout/reference/sid.md), [KERNAL](../c64-layout/reference/kernal.md), [memory map](../c64-layout/reference/memory-map.md).
