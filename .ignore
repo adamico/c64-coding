@@ -1,0 +1,3 @@
+# Ripgrep and other search tools skip these; git still tracks them.
+# The generic agent skills: open them by path when needed.
+.claude/skills/
