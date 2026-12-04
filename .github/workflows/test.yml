@@ -1,0 +1,35 @@
+name: Test
+
+# Every push to any branch and every pull request runs the whole suite (the
+# `c64` command tests and the Session tests) on the Toolkit's own toolchain
+# action, which tests that action end to end.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # This checkout instead of a pinned tag; the fixture App names the 64tass.
+      - uses: ./.github/actions/toolchain
+        with:
+          app: tests/fixtures/apps/hello
+          toolkit: .
+
+      - name: uv run pytest
+        run: uv run pytest --basetemp="$RUNNER_TEMP/pytest"
+
+      # The fixture Apps' build output: Scenario logs, screenshots and
+      # snapshots, to see what the machine showed when a test failed.
+      - name: Keep the Scenario output
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scenario-output
+          path: ${{ runner.temp }}/pytest/**/build/
+          if-no-files-found: ignore
