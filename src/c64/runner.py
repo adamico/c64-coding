@@ -72,6 +72,18 @@ def vice_command(image, *, reu_kb=0, standard="pal", limit=DEFAULT_LIMIT,
     return cmd + list(extra)
 
 
+def window_command(image, labels, *, reu_kb=0, standard="pal"):
+    """The x64sc command line for playing `image` in a normal VICE window.
+
+    Same machine as the Scenarios get (model and REU), the labels loaded into
+    the monitor, but real speed, sound and the developer's own VICE settings.
+    """
+    cmd = [vice.x64sc(), "-model", MODELS[standard]]
+    cmd += ["-reu", "-reusize", str(reu_kb)] if reu_kb else ["+reu"]
+    boot = "-cartcrt" if str(image).lower().endswith(".crt") else "-autostart"
+    return cmd + ["-moncommands", str(labels), boot, str(image)]
+
+
 def run(image, scenario, *, symbols=None, log=None, wall_timeout=WALL_TIMEOUT, **options):
     """Boot `image`, run `scenario(session)`, and return its Outcome.
 

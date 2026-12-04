@@ -17,6 +17,7 @@ checked, and everything generated goes to build/assets/:
 
     build/assets/<group>.bin    the group's bytes, placed at its address
     build/assets/assets.asm     the 64tass include of every Asset label and constant
+    build/assets/code.map       64tass's memory map of the code, checked against the Layout
 
 The include is assembled after the App's own source, so code uses Asset
 labels without including anything.  It only defines labels (in .virtual
@@ -47,12 +48,13 @@ class Assets:
     regions: list = field(default_factory=list)
     data: dict = field(default_factory=dict)  # group name -> bytes
     includes: list = field(default_factory=list)
+    memory_map: Path | None = None  # where 64tass should write its memory map, if needed
 
-    def place(self, prg, memory_map):
+    def place(self, prg):
         """Check the code (from 64tass's memory map) against the Layout, then merge the data into `prg`."""
         if not self.regions:
             return
-        layout.check_code(self.regions, _code_ranges(memory_map))
+        layout.check_code(self.regions, _code_ranges(self.memory_map))
         image = prg.read_bytes()
         load = image[0] | image[1] << 8
         chunks = [(load, image[2:])] + [(r.start, self.data[r.name]) for r in self.regions]
@@ -88,6 +90,7 @@ def prepare(app):
     include = out_dir / INCLUDE
     include.write_text(_include(groups, converted))
     assets.includes.append(include)
+    assets.memory_map = out_dir / "code.map"
     return assets
 
 
