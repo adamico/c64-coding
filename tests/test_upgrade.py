@@ -12,7 +12,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from conftest import c64
 
 REPO = Path(__file__).parent.parent

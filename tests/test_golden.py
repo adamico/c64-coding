@@ -2,8 +2,9 @@
 import struct
 import zlib
 
-from c64.assets import png
 from conftest import c64
+
+from c64.assets import png
 
 GOLDEN_SCENARIOS = '''
 from c64 import Session

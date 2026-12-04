@@ -8,7 +8,8 @@ A Scenario is named "<module>.<function>", e.g. "hello.scenario_boots".
 import importlib.util
 import inspect
 import sys
-from typing import Callable, NamedTuple
+from collections.abc import Callable
+from typing import NamedTuple
 
 from c64.errors import C64Error
 

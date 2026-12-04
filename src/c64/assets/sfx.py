@@ -204,7 +204,7 @@ def _number(text, top, where, what, expected=None):
         if text.startswith("$"):
             value = int(text[1:], 16)
         elif text.lower().startswith("0x"):
-            value = int(text[2:], 16)
+            value = int(text, 0)
         else:
             value = int(text, 10)
     except ValueError:

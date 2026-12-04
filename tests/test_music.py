@@ -1,6 +1,5 @@
 """Music: `c64 build` relocates .sid files to the Layout's address and labels their init and play."""
 import pytest
-
 from conftest import c64, copy_app
 from sids import write_sid
 

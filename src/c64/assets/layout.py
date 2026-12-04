@@ -4,6 +4,7 @@ Checked before the App is assembled (regions against each other and the
 VIC-II's view of memory) and after (regions against the code).  Every error
 names the regions, their addresses and the rule broken.
 """
+import itertools
 from dataclasses import dataclass
 
 from c64.errors import C64Error
@@ -51,7 +52,7 @@ def check(regions, vic_bank):
         if r.end > 0x10000:
             raise C64Error(f"Layout: region {r} runs past the end of memory at $ffff")
     ordered = sorted(regions, key=lambda r: r.start)
-    for a, b in zip(ordered, ordered[1:]):
+    for a, b in itertools.pairwise(ordered):
         if b.start < a.end:
             raise C64Error(f"Layout: regions {a} and {b} overlap")
     low = vic_bank * BANK_SIZE

@@ -9,6 +9,17 @@ on:
   pull_request:
 
 jobs:
+  # Ruff's lint rules (configured in pyproject.toml); needs no toolchain, so it
+  # runs alongside the tools job and fails in seconds.
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: uv run ruff check
+        run: uv run ruff check --output-format=github .
+
   # Builds 64tass and VICE (and fills uv's cache) once, before the jobs that
   # need them.  Without it both jobs build the same tools in parallel and race
   # to save the same cache keys, and the loser's save fails.  On a warm cache

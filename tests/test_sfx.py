@@ -1,6 +1,5 @@
 """Sound effects: `c64 build` compiles text tables for the Toolkit's sound-effect routine."""
 import pytest
-
 from conftest import c64, copy_app
 from sids import write_sid
 

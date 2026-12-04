@@ -583,7 +583,7 @@ def _unrun_operands(data, load, pages, executed, read):
         op = data[pc - load]
         if op not in OPCODES:
             continue
-        name, mode = OPCODES[op]
+        _name, mode = OPCODES[op]
         length = LENGTH[mode]
         if pc + length > end or any(a in read for a in range(pc, pc + length)):
             continue  # runs into data the player reads: not code after all

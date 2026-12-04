@@ -1,5 +1,4 @@
 """CharPad (.ctm) and SpritePad (.spd) files as Asset sources: the same data and labels as a PNG."""
-import pytest
 
 from conftest import c64, copy_app
 from editors import write_ctm, write_spd
@@ -76,7 +75,7 @@ def test_a_multicolour_charpad_file_gives_its_colours_and_mode_to_the_code(tmp_p
 
     build(app)
 
-    labels, data, include = outputs(app, "charset")
+    _labels, data, include = outputs(app, "charset")
     assert data == bytes(STAR + [0] * 8 + [0, 1, 0, 1] + [8 | YELLOW] * 4)
     for line in ("level_width = 2", "level_height = 2", "level_characters = 2",
                  "level_mode_bits = 16", "level_background = 6",
@@ -154,7 +153,7 @@ def test_a_multicolour_spritepad_file_gives_the_group_its_shared_colours(tmp_pat
 
     build(app)
 
-    labels, data, include = outputs(app, "sprites")
+    _labels, data, include = outputs(app, "sprites")
     assert data == bytes([0b01_11_10_00]) + bytes(63)
     for line in ("ball_colour = 2", "sprites_multicolour1 = 11", "sprites_multicolour2 = 1"):
         assert line in include, include

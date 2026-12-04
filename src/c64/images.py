@@ -84,7 +84,7 @@ def write_d64(prg, d64, name):
     bam[0:4] = bytes([DIR_TRACK, 1, 0x41, 0])
     for track in range(1, TRACKS + 1):
         bits = sum(1 << s for s in range(_sectors(track)) if (track, s) not in used)
-        bam[4 * track:4 * track + 4] = bytes([bin(bits).count("1")]) + bits.to_bytes(3, "little")
+        bam[4 * track:4 * track + 4] = bytes([(bits).bit_count()]) + bits.to_bytes(3, "little")
     bam[144:160] = _petscii(name)
     bam[160:171] = b"\xa0\xa0" + b"01" + b"\xa0" + b"2A" + b"\xa0" * 4
     at = _offset(DIR_TRACK, 0)

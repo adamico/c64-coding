@@ -1,6 +1,5 @@
 """Bitmaps: `c64 build` converts a full-screen PNG into bitmap, screen and colour data."""
 import pytest
-
 from conftest import c64, copy_app
 from pictures import write_png
 

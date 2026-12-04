@@ -37,7 +37,7 @@ class Monitor:
                     if not chunk:
                         break
                     self.buf += chunk
-            except (socket.timeout, TimeoutError):
+            except TimeoutError:
                 pass
             self.sock.settimeout(self.timeout)
         last = None

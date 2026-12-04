@@ -1,6 +1,5 @@
 """Charsets: `c64 build` turns a PNG screen into a charset, a map and its colours."""
 import pytest
-
 from conftest import c64, copy_app
 from pictures import write_png
 
@@ -143,6 +142,7 @@ def test_the_golden_shows_the_picture_double_wide_inside_a_blue_border():
     # the converter.  VICE renders the palette its own way, so each C64 colour
     # must appear as one RGB value of its own wherever the picture has it.
     from conftest import FIXTURES
+
     from c64.assets import png
 
     width, height, rows = png.read(FIXTURES / "apps" / "charset" / "goldens" / "level.png")

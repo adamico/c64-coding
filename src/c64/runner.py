@@ -101,7 +101,7 @@ def run(image, scenario, *, symbols=None, log=None, output_dir=None,
     """
     port = _free_port()
     cmd = vice_command(image, port=port, **options)
-    out = open(log, "w+b") if log else tempfile.TemporaryFile()
+    out = open(log, "w+b") if log else tempfile.TemporaryFile()  # noqa: SIM115 -- closed in the finally below, after VICE exits
     try:
         proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT)
     except FileNotFoundError as e:
@@ -119,7 +119,7 @@ def run(image, scenario, *, symbols=None, log=None, output_dir=None,
             verdict, reason = Verdict.TIMEOUT, str(e)
         except AssertionError as e:
             verdict, reason = Verdict.FAIL, str(e) or "assertion failed"
-        except Exception as e:  # a bug in the Scenario, e.g. an unknown label
+        except Exception as e:  # noqa: BLE001 -- a bug in the Scenario, e.g. an unknown label, is a fail
             verdict, reason = Verdict.FAIL, f"{type(e).__name__}: {e}"
         if proc.poll() is None:
             _finish(session, verdict)

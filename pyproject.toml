@@ -9,7 +9,10 @@ dependencies = []
 c64 = "c64.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.17.6",
+]
 
 [build-system]
 requires = ["uv_build>=0.8,<0.20"]
@@ -21,3 +24,8 @@ module-name = "c64"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--ignore=tests/fixtures"
+
+[tool.ruff.lint]
+# The Toolkit reads each tool's exit status itself and reports it in its own
+# words, so `subprocess.run` without `check=True` is the norm here.
+ignore = ["PLW1510"]

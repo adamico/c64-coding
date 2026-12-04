@@ -1,6 +1,5 @@
 """Assets: `c64 build` converts PNGs into C64 data placed by the Layout, under the Hardware Limits."""
 import pytest
-
 from conftest import c64, copy_app
 from pictures import write_png
 
