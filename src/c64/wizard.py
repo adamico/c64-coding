@@ -22,11 +22,11 @@ def run(ask=input, say=print):
     if not chosen:
         say("nothing to install")
         return 0
-    downloads = [t for t in chosen if t.build and not t.installed]
+    downloads = [t for t in chosen if t.needs_download]
     if downloads:
         say("This downloads:")
         for t in downloads:
-            say(f"  {t.name} {t.version} from {t.build['url']}")
+            say(f"  {t.name} {t.version} from {t.build.url}")
         if ask("Go ahead? [y/N] ").strip().lower() not in ("y", "yes"):
             say("nothing installed")
             return 0

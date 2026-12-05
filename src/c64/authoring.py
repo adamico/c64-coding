@@ -15,23 +15,22 @@ install never looks installed.
 $C64_AUTHORING_RELEASES, when set, names a JSON file that replaces each listed
 tool's version and builds; tests point it at fake releases.
 """
-import hashlib
 import json
 import os
 import platform
 import shutil
 import subprocess
-import sys
 import tarfile
 import tempfile
-import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from c64 import download
 from c64.errors import C64Error
 from c64.tass import cache_root
 
-GTULTRA_RELEASE = "https://github.com/jpage8580/GTUltra/releases/download/v1.5.8"
+GTULTRA = "1.5.8"
+GTULTRA_RELEASE = f"https://github.com/jpage8580/GTUltra/releases/download/v{GTULTRA}"
 
 # Every Authoring Tool, its pinned version, and one build per "<os>-<processor>",
 # with the SHA-256 the release publishes and the binary's path in the archive.
@@ -39,13 +38,13 @@ TOOLS = {
     "gtultra": {
         "purpose": "music tracker (GoatTracker 2 fork); exports the .sid files music Assets use",
         "releases_page": "https://github.com/jpage8580/GTUltra/releases",
-        "version": "1.5.8",
+        "version": GTULTRA,
         "needs_sdl2": True,
         "builds": {
-            f"{plat}": {
-                "url": f"{GTULTRA_RELEASE}/gtultra-v1.5.8-{plat}.tar.gz",
+            plat: {
+                "url": f"{GTULTRA_RELEASE}/gtultra-v{GTULTRA}-{plat}.tar.gz",
                 "sha256": digest,
-                "binary": f"gtultra-v1.5.8-{plat}/gtultra",
+                "binary": f"gtultra-v{GTULTRA}-{plat}/gtultra",
             }
             for plat, digest in {
                 "linux-x86_64": "5d6856fc18f96dfc9d7166e8a3faa1d4cc0b37318acdfb74507b0c75b01225c5",
@@ -64,12 +63,24 @@ PROCESSORS = {
 
 
 @dataclass
+class Build:
+    """One published build of a tool: where it is, its SHA-256, its binary in the archive."""
+    url: str
+    sha256: str
+    binary: str
+
+    @property
+    def archive_name(self):
+        return self.url.rsplit("/", 1)[-1]
+
+
+@dataclass
 class Tool:
     name: str
     purpose: str
     releases_page: str
     version: str
-    builds: dict
+    builds: dict  # "<os>-<processor>" -> Build
     needs_sdl2: bool = False
 
     @property
@@ -78,12 +89,16 @@ class Tool:
         return self.builds.get(this_platform())
 
     @property
+    def needs_download(self):
+        return self.build is not None and not self.installed
+
+    @property
     def home(self):
         return cache_root() / self.name / self.version
 
     @property
     def binary(self):
-        return self.home / self.build["binary"] if self.build else None
+        return self.home / self.build.binary if self.build else None
 
     @property
     def installed(self):
@@ -106,13 +121,22 @@ def this_platform():
 
 
 def tools():
-    """Every Authoring Tool, in registry order, with any release override applied."""
+    """Every Authoring Tool, in registry order, with any release override applied.
+
+    The override replaces a known tool's version and builds only.
+    """
     table = {name: dict(spec) for name, spec in TOOLS.items()}
     override = os.environ.get("C64_AUTHORING_RELEASES")
     if override:
         for name, spec in json.loads(Path(override).read_text()).items():
-            table.setdefault(name, {"purpose": "", "releases_page": ""}).update(spec)
-    return [Tool(name=name, **spec) for name, spec in table.items()]
+            if name in table:
+                table[name].update(version=spec["version"], builds=spec["builds"])
+    return [
+        Tool(name=name, **{**spec, "builds": {
+            plat: Build(**build) for plat, build in spec["builds"].items()
+        }})
+        for name, spec in table.items()
+    ]
 
 
 def find(name):
@@ -156,39 +180,16 @@ def install(tool, log=print):
         )
     outcome = Outcome(tool)
     if not tool.installed:
-        archive = _download(tool, log)
+        archive = download.fetch(
+            tool.build.url, cache_root() / "downloads" / tool.build.archive_name,
+            tool.build.sha256, what=f"{tool.name} {tool.version}", purpose="install", log=log,
+        )
         _unpack(tool, archive)
         outcome.downloaded = True
     _link(tool, outcome)
-    if tool.needs_sdl2 and sys.platform.startswith("linux") and _sdl2_missing():
+    if tool.needs_sdl2 and this_platform().startswith("linux-") and _sdl2_missing():
         outcome.notes.append(SDL2_HINT)
     return outcome
-
-
-def _download(tool, log):
-    build = tool.build
-    url, expected = build["url"], build["sha256"]
-    archive = cache_root() / "downloads" / url.rsplit("/", 1)[-1]
-    if archive.is_file() and _sha256(archive) == expected:
-        return archive
-    archive.parent.mkdir(parents=True, exist_ok=True)
-    partial = archive.with_name(archive.name + ".part")
-    log(f"downloading {url}")
-    try:
-        with urllib.request.urlopen(url, timeout=60) as response, open(partial, "wb") as f:
-            shutil.copyfileobj(response, f)
-    except OSError as e:
-        partial.unlink(missing_ok=True)
-        raise C64Error(f"could not download {tool.name} {tool.version} from {url}: {e}") from e
-    digest = _sha256(partial)
-    if digest != expected:
-        partial.unlink()
-        raise C64Error(
-            f"{tool.name} {tool.version} from {url} has SHA-256 {digest}, "
-            f"expected {expected}; refusing to install it"
-        )
-    partial.replace(archive)
-    return archive
 
 
 def _unpack(tool, archive):
@@ -200,8 +201,8 @@ def _unpack(tool, archive):
             # Only plain files and directories inside `staged` (Python 3.11.4+).
             safe = {"filter": "data"} if hasattr(tarfile, "data_filter") else {}
             tar.extractall(staged, **safe)
-        if not (staged / tool.build["binary"]).is_file():
-            raise C64Error(f"{archive.name} has no {tool.build['binary']}")
+        if not (staged / tool.build.binary).is_file():
+            raise C64Error(f"{archive.name} has no {tool.build.binary}")
         shutil.rmtree(dest, ignore_errors=True)  # an older, incomplete copy
         staged.rename(dest)
 
@@ -224,11 +225,12 @@ def _link(tool, outcome):
 
 
 def _ours(link, tool):
-    """Whether `link` points into this tool's part of the cache (any version)."""
-    target = Path(os.readlink(link))
-    if not target.is_absolute():
-        target = link.parent / target
-    return (cache_root() / tool.name).resolve() in Path(os.path.abspath(target)).parents
+    """Whether `link` points into this tool's part of the cache (any version).
+
+    Both sides are fully resolved, so a cache reached through a symlink still counts.
+    """
+    target = Path(os.path.realpath(link))
+    return Path(os.path.realpath(cache_root() / tool.name)) in target.parents
 
 
 SDL2_HINT = ("SDL2 is not installed; install it with your package manager, e.g. "
@@ -244,10 +246,3 @@ def _sdl2_missing():
     listed = subprocess.run([ldconfig, "-p"], capture_output=True, text=True)
     return listed.returncode == 0 and "libSDL2-2.0.so" not in listed.stdout
 
-
-def _sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 16), b""):
-            h.update(chunk)
-    return h.hexdigest()

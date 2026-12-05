@@ -196,11 +196,11 @@ def parser():
                        help="skip installing the C64 skills (npx skills add)")
     init_.set_defaults(func=cmd_init)
     verbs.add_parser("tools", help="build the 64tass version this App pins").set_defaults(func=cmd_tools)
-    author = verbs.add_parser("authoring", help="set up the Authoring Tools a person uses to make "
-                              "Assets (a wizard without arguments)")
-    author.add_argument("tools", nargs="*", metavar="tool", help="install these, e.g. gtultra")
-    author.add_argument("--list", action="store_true", help="list the tools and their state here")
-    author.set_defaults(func=cmd_authoring)
+    authoring_ = verbs.add_parser("authoring", help="set up the Authoring Tools a person uses to make "
+                                  "Assets (a wizard without arguments)")
+    authoring_.add_argument("tools", nargs="*", metavar="tool", help="install these, e.g. gtultra")
+    authoring_.add_argument("--list", action="store_true", help="list the tools and their state here")
+    authoring_.set_defaults(func=cmd_authoring)
     verbs.add_parser("build", help="assemble the App into a .prg and a VICE label file").set_defaults(func=cmd_build)
     verbs.add_parser("run", help="build the App and boot it in a VICE window, labels in the monitor").set_defaults(func=cmd_run)
     test = verbs.add_parser("test", help="build the App and run its Scenarios headless in VICE")

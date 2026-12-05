@@ -76,7 +76,7 @@ c64 authoring gtultra   # download the build for this OS and processor, checksum
 gtultra                 # start it (from ~/.local/bin)
 ```
 
-It goes into the per-machine cache (`$C64_CACHE`, default `~/.cache/c64/gtultra/<version>/`) with a launcher symlink at `~/.local/bin/gtultra`. On Linux it needs SDL2, and `c64 authoring` says which package to install if it's missing. To remove it, delete both. How to export a tune the build accepts is in the `c64-layout` skill.
+It goes into the per-machine cache that 64tass also uses (`$C64_CACHE`, else `$XDG_CACHE_HOME/c64`, else `~/.cache/c64`), under `gtultra/<version>/`, with its archive in `downloads/` and a launcher symlink at `~/.local/bin/gtultra`. On Linux it needs SDL2, and `c64 authoring` says which package to install if it's missing. To remove it, delete those three. How to export a tune the build accepts is in the `c64-layout` skill.
 
 ## Where the details live
 

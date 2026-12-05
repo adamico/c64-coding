@@ -10,15 +10,14 @@ Apps that pin different versions coexist:
 A version is built in a temporary directory and renamed into place, so a
 half-finished build never looks installed.
 """
-import hashlib
 import os
 import shutil
 import subprocess
 import tempfile
-import urllib.request
 import zipfile
 from pathlib import Path
 
+from c64 import download
 from c64.errors import C64Error
 
 # Every version the Toolkit can build, with the SHA-256 of its source zip as
@@ -95,26 +94,11 @@ def _rel(path, cwd):
 
 
 def _download(version):
-    archive = cache_root() / "downloads" / f"64tass-{version}-src.zip"
-    if archive.is_file() and _sha256(archive) == RELEASES[version]:
-        return archive
-    archive.parent.mkdir(parents=True, exist_ok=True)
-    url = SOURCE_URL.format(version=version)
-    partial = archive.with_suffix(".part")
-    try:
-        with urllib.request.urlopen(url, timeout=60) as response, open(partial, "wb") as f:
-            shutil.copyfileobj(response, f)
-    except OSError as e:
-        raise C64Error(f"could not download 64tass {version} from {url}: {e}") from e
-    digest = _sha256(partial)
-    if digest != RELEASES[version]:
-        partial.unlink()
-        raise C64Error(
-            f"64tass {version} source from {url} has SHA-256 {digest}, "
-            f"expected {RELEASES[version]}; refusing to build it"
-        )
-    partial.replace(archive)
-    return archive
+    return download.fetch(
+        SOURCE_URL.format(version=version),
+        cache_root() / "downloads" / f"64tass-{version}-src.zip",
+        RELEASES[version], what=f"64tass {version} source", purpose="build",
+    )
 
 
 def _build(version, archive, dest):
@@ -140,10 +124,3 @@ def _build(version, archive, dest):
             if not (dest / "64tass").is_file():  # someone else finished first otherwise
                 raise
 
-
-def _sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(1 << 16), b""):
-            h.update(block)
-    return h.hexdigest()

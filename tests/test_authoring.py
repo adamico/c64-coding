@@ -88,7 +88,9 @@ def test_a_build_whose_checksum_differs_is_refused_and_nothing_is_installed(mach
     result = c64("authoring", "gtultra", cwd=tmp_path, env=machine)
 
     assert result.returncode == 1
-    assert "expected " + "0" * 64 in result.stderr and "refusing to install" in result.stderr
+    actual = hashlib.sha256((tmp_path / "gtultra-v1.5.8.tar.gz").read_bytes()).hexdigest()
+    assert f"has SHA-256 {actual}, expected {'0' * 64}" in result.stderr
+    assert "refusing to install" in result.stderr
     assert not os.path.lexists(launcher(machine))
     assert not (tmp_path / "cache" / "gtultra").exists()
 
@@ -240,3 +242,18 @@ def test_the_wizard_installs_nothing_when_the_download_is_declined(machine, tmp_
     assert status == 0, output
     assert "nothing installed" in output and "Stage" not in output
     assert not os.path.lexists(launcher(machine))
+
+
+def test_the_launcher_moves_to_a_newly_pinned_version_behind_a_symlinked_cache(machine, tmp_path):
+    real = tmp_path / "real-cache"
+    real.mkdir()
+    (tmp_path / "linked-cache").symlink_to(real)
+    machine["C64_CACHE"] = str(tmp_path / "linked-cache")
+    assert c64("authoring", "gtultra", cwd=tmp_path, env=machine).returncode == 0
+    machine["C64_AUTHORING_RELEASES"] = str(release_table(tmp_path, version="1.6.0"))
+
+    result = c64("authoring", "gtultra", cwd=tmp_path, env=machine)
+
+    assert result.returncode == 0, result.stderr
+    ran = subprocess.run([launcher(machine)], capture_output=True, text=True)
+    assert ran.stdout.strip() == "fake gtultra 1.6.0"
