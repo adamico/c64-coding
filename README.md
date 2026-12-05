@@ -1,0 +1,99 @@
+# C64 Coding
+
+An environment for making Commodore 64 programs with coding agents. The agent writes the program, builds it and checks it in an emulator, and you judge the result.
+
+This repository is the **Toolkit**, the versioned part that every C64 program depends on. It contains:
+
+- the `c64` command, which builds, runs and tests programs,
+- a headless VICE runner that drives the emulator from scripts,
+- a reusable GitHub Actions toolchain action for CI,
+- the C64 agent skills.
+
+The words in **bold** are defined in [GLOSSARY.md](GLOSSARY.md). This README uses them in exactly that sense.
+
+## How it fits together
+
+An **App** is one C64 program. You make one in two steps:
+
+1. `setuprepo`'s `newproject` creates a generic **Project** from the **Template**.
+2. `c64 init` lays the **Overlay** over it. The Overlay is the C64-specific files: `c64.toml`, a starter `src/main.asm`, a first **Scenario** and **Golden**, a CI workflow, and the `.c64-toolkit` pin.
+
+`c64 new <name>` runs both steps. After that the Overlay's files belong to the App.
+
+Each App pins one Toolkit tag in `.c64-toolkit`. Your local `c64` and the App's CI both read that file, so moving the tag moves both. [ADR 0001](docs/adr/0001-toolkit-plus-overlay-on-a-project.md) explains why it's split this way.
+
+Apps are written in 6502 assembly and built with 64tass ([ADR 0002](docs/adr/0002-64tass-as-the-single-assembler.md)).
+
+## Prerequisites
+
+- [uv](https://docs.astral.sh/uv/), to install the `c64` command (Python 3.11 or newer)
+- [VICE](https://vice-emu.sourceforge.io/) 3.10 or newer, with `x64sc` on `PATH` (or set `$X64SC` to point at it)
+- `make` and a C compiler: `c64 tools` builds the pinned 64tass from source
+- Node.js (`npx`), so `c64 init` can install the C64 skills (not needed with `--no-skills`)
+- `setuprepo`'s `newproject` on `PATH`, for `c64 new` only. Without it, run `c64 init` in an existing Project instead.
+
+## Install
+
+```bash
+uv tool install git+https://github.com/adamico/c64-coding@v0.1.1
+```
+
+## Quickstart
+
+```bash
+c64 new my-app        # make a Project and lay the Overlay over it
+cd my-app
+c64 tools             # build the App's pinned 64tass (cached per machine)
+c64 build             # assemble build/<name>.prg and its VICE label file
+c64 run               # boot it in a VICE window
+c64 test              # run its Scenarios headless; each ends in a Verdict
+```
+
+That cycle of change, build, run and judge, with no human in it, is the **Closed Loop**. An agent working in the App follows it through the `c64-closed-loop` skill.
+
+## Commands
+
+| Verb                     | What it does                                                                                             |
+| ------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `c64 new <name>`         | Makes a Project with `newproject`, then runs `c64 init` in it                                            |
+| `c64 init`               | Lays the Overlay over the current Project (keeping any files it already has) and installs the C64 skills |
+| `c64 tools`              | Builds the 64tass version the App pins                                                                   |
+| `c64 build`              | Turns the App's **Assets** into data, checks the **Layout** and **Hardware Limits**, then assembles      |
+| `c64 run`                | Builds, then boots the App in a VICE window with labels loaded in the monitor                            |
+| `c64 test [scenario…]`   | Builds, then runs the Scenarios headless in VICE                                                         |
+| `c64 golden [scenario…]` | Runs the Scenarios and writes their screenshots as the Goldens                                           |
+| `c64 upgrade [tag]`      | Moves the App's Toolkit pin and CI workflows to a newer tag (the latest by default) and installs it      |
+
+`c64 <verb> --help` lists each verb's options. An App's own settings live in its `c64.toml`.
+
+## Where the details live
+
+- **C64 skills** in [`skills/`](skills/). `c64 init` installs them into each App at the pinned tag:
+  - `c64-closed-loop`
+  - `c64-layout`
+  - `c64-golden`
+  - `c64-debugging`
+  - `c64-explaining`
+
+  They cover Scenario writing, Asset formats, the Layout, Goldens and debugging.
+
+- **Concepts:** [GLOSSARY.md](GLOSSARY.md)
+- **Decisions:** [docs/adr/](docs/adr/)
+- **Agent setup for this repo:** [CLAUDE.md](CLAUDE.md) and [docs/agents/](docs/agents/)
+
+## Working on the Toolkit
+
+```bash
+uv sync               # Python dev dependencies (pytest, ruff)
+npm install           # pre-commit hooks: Prettier and ruff via lint-staged
+uv run pytest         # the test suite; needs VICE and builds 64tass on first run
+uv run ruff check .
+```
+
+CI ([`.github/workflows/test.yml`](.github/workflows/test.yml)) does the following:
+
+1. Runs ruff and pytest.
+2. Makes a fresh App with `c64 init --no-skills`.
+3. Builds and tests that App through the same [toolchain action](.github/actions/toolchain/action.yml) that Apps use.
+
+Releases are semver tags (`vX.Y.Z`). An App picks up a new one with `c64 upgrade`.
