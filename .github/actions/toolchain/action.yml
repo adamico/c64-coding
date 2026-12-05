@@ -112,7 +112,9 @@ runs:
 
     # Ubuntu's VICE is older than 3.10 and ships without the C64 ROMs, so
     # VICE is built from the release tarball, which carries them.  The
-    # headless UI needs no display server.
+    # headless UI needs no display server.  --disable-arch stops configure
+    # adding -march=native: the cached build runs on whatever runner restores
+    # it, and one built for a newer CPU dies with SIGILL on an older one.
     - name: Restore VICE
       id: vice-cache
       uses: actions/cache/restore@v6
@@ -139,7 +141,11 @@ runs:
         ./configure --prefix="$PREFIX" --enable-headlessui \
           --disable-pdf-docs --disable-html-docs \
           --without-pulse --without-alsa --without-oss \
-          --without-libcurl --without-libusb
+          --without-libcurl --without-libusb --disable-arch
+        if grep -rl --include=Makefile -e '-march=native' .; then
+          echo "::error::VICE's Makefiles still use -march=native (listed above)" >&2
+          exit 1
+        fi
         make -j"$(nproc)"
         make install
 
