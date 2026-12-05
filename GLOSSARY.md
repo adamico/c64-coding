@@ -55,5 +55,9 @@ The outcome of a Scenario: pass, fail or timeout. A timeout is never a pass.
 _Avoid_: Result, status
 
 **Golden**:
-A reference screenshot that a Scenario's screen must match exactly, produced only by the reference emulator.
+A reference screenshot that a Scenario's screen must match exactly, produced only by the Reference Emulator.
 _Avoid_: Snapshot, baseline, expected image
+
+**Reference Emulator**:
+The one emulator version that Goldens are produced by and guaranteed to match on; another version may differ by a pixel.
+_Avoid_: CI VICE, pinned VICE
