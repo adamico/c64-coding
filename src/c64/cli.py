@@ -8,6 +8,7 @@ from pathlib import Path
 from c64 import (
     assets,
     authoring,
+    doctor,
     golden,
     images,
     init,
@@ -25,6 +26,7 @@ from c64.symbols import read_symbols
 
 
 def cmd_new(args):
+    doctor.preflight("c64 new", {doctor.NEWPROJECT} | skills_needs(args))
     project = new.make_project(args.name, owner=args.owner, visibility=args.visibility)
     print(f"c64 new: step 2 of 2, c64 init in {project}", flush=True)
     status = init_app(project, skills=not args.no_skills)
@@ -33,11 +35,21 @@ def cmd_new(args):
     return status
 
 
+def skills_needs(args):
+    """What installing the C64 skills needs: nothing with --no-skills."""
+    return set() if args.no_skills else {doctor.NODE}
+
+
+def cmd_doctor(args):
+    return doctor.main(Path.cwd())
+
+
 def cmd_upgrade(args):
     return upgrade.main(Path.cwd(), args.tag, install_toolkit=not args.pin_only)
 
 
 def cmd_init(args):
+    doctor.preflight("c64 init", skills_needs(args), app_dir=Path.cwd())
     return init_app(Path.cwd(), skills=not args.no_skills)
 
 
@@ -195,6 +207,8 @@ def parser():
     init_.add_argument("--no-skills", action="store_true",
                        help="skip installing the C64 skills (npx skills add)")
     init_.set_defaults(func=cmd_init)
+    verbs.add_parser("doctor", help="check every prerequisite and name the fix for each one missing"
+                     ).set_defaults(func=cmd_doctor)
     verbs.add_parser("tools", help="build the 64tass version this App pins").set_defaults(func=cmd_tools)
     authoring_ = verbs.add_parser("authoring", help="set up the Authoring Tools a person uses to make "
                                   "Assets (a wizard without arguments)")

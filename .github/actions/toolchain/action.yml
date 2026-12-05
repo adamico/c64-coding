@@ -94,23 +94,27 @@ runs:
         path: ${{ steps.tass.outputs.dir }}
         key: ${{ steps.tass-cache.outputs.cache-primary-key }}
 
-    # The reference VICE.  A new version needs that release tarball's SHA-256.
+    # The Reference Emulator's version and tarball SHA-256, read from the
+    # installed Toolkit: the same values `c64 doctor` checks a local VICE against.
     # The recipe hash rebuilds VICE whenever this action's build changes; it is
     # computed here because hashFiles() can't see an action from another repo.
     - name: Pin VICE
       id: vice-pin
       shell: bash
       run: |
-        echo "version=3.10" >> "$GITHUB_OUTPUT"
-        echo "sha256=8e5bac18cbcb9f192380ad3ef881f8790f5b75c41d7b3da65d831985d864d6d1" >> "$GITHUB_OUTPUT"
-        echo "prefix=$HOME/.cache/c64-ci/vice-3.10" >> "$GITHUB_OUTPUT"
+        pin=$("$C64_TOOL_PYTHON" "$GITHUB_ACTION_PATH/pins.py" vice)
+        echo "$pin" >> "$GITHUB_OUTPUT"
+        version=$(echo "$pin" | sed -n 's/^version=//p')
+        echo "prefix=$HOME/.cache/c64-ci/vice-$version" >> "$GITHUB_OUTPUT"
         recipe=$(cat "$GITHUB_ACTION_PATH/action.yml" "$GITHUB_ACTION_PATH/fetch-vice.sh" \
           | sha256sum | cut -c1-16)
         echo "recipe=$recipe" >> "$GITHUB_OUTPUT"
 
     # Ubuntu's VICE is older than 3.10 and ships without the C64 ROMs, so
     # VICE is built from the release tarball, which carries them.  The
-    # headless UI needs no display server.
+    # headless UI needs no display server.  --disable-arch stops configure
+    # adding -march=native: the cached build runs on whatever runner restores
+    # it, and one built for a newer CPU dies with SIGILL on an older one.
     - name: Restore VICE
       id: vice-cache
       uses: actions/cache/restore@v6
@@ -137,7 +141,11 @@ runs:
         ./configure --prefix="$PREFIX" --enable-headlessui \
           --disable-pdf-docs --disable-html-docs \
           --without-pulse --without-alsa --without-oss \
-          --without-libcurl --without-libusb
+          --without-libcurl --without-libusb --disable-arch
+        if grep -rl --include=Makefile -e '-march=native' .; then
+          echo "::error::VICE's Makefiles still use -march=native (listed above)" >&2
+          exit 1
+        fi
         make -j"$(nproc)"
         make install
 

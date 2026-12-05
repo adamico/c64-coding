@@ -67,19 +67,6 @@ def test_init_no_skills_lays_the_overlay_without_running_npx(tmp_path):
     assert not (app / "skills-lock.json").exists()
 
 
-def test_init_without_npx_applies_the_overlay_and_fails_naming_npx(tmp_path):
-    app = tmp_path / "demo"
-    app.mkdir()
-    empty = tmp_path / "empty-path"
-    empty.mkdir()
-
-    result = init(app, log=tmp_path / "npx.log", fakes=False, PATH=str(empty))
-
-    assert result.returncode == 1
-    assert (app / "c64.toml").is_file()
-    assert "the C64 skills are not installed: npx is not on PATH" in result.stderr
-
-
 def test_init_fails_when_the_skills_install_fails_and_a_rerun_retries_it(tmp_path):
     app = tmp_path / "demo"
     app.mkdir()

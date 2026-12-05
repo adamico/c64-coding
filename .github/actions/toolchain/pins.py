@@ -8,6 +8,9 @@ The action appends the output to $GITHUB_OUTPUT.
     pins.py tass [--app DIR]          (run with the installed Toolkit's Python)
         version=<64tass version the App pins>   dir=<its cache directory>
 
+    pins.py vice                      (run with the installed Toolkit's Python)
+        version=<the Reference Emulator's VICE version>   sha256=<its release tarball's>
+
 The Toolkit pin file holds one exact Toolkit tag (`vMAJOR.MINOR.PATCH`) on its
 own line; blank lines and `#` comments are ignored.  The local install and the
 action both read it, so they can't disagree.
@@ -63,6 +66,12 @@ def tass(args):
     return {"version": version, "dir": str(tass_module.binary(version).parent)}
 
 
+def vice(args):
+    from c64 import vice as vice_module
+
+    return {"version": vice_module.REFERENCE, "sha256": vice_module.REFERENCE_SHA256}
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="pins.py")
     verbs = p.add_subparsers(dest="verb", required=True)
@@ -74,6 +83,7 @@ def main(argv=None):
     a = verbs.add_parser("tass")
     a.add_argument("--app", default=".", help="the App directory holding c64.toml")
     a.set_defaults(func=tass)
+    verbs.add_parser("vice").set_defaults(func=vice)
     args = p.parse_args(argv)
     try:
         values = args.func(args)

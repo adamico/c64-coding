@@ -24,27 +24,27 @@ Each App pins one Toolkit tag in `.c64-toolkit`. Your local `c64` and the App's 
 
 Apps are written in 6502 assembly and built with 64tass ([ADR 0002](docs/adr/0002-64tass-as-the-single-assembler.md)).
 
-## Prerequisites
-
-- [uv](https://docs.astral.sh/uv/), to install the `c64` command (Python 3.11 or newer)
-- [VICE](https://vice-emu.sourceforge.io/) 3.10 or newer, with `x64sc` on `PATH` (or set `$X64SC` to point at it)
-- `make` and a C compiler: `c64 tools` builds the pinned 64tass from source
-- Node.js (`npx`), so `c64 init` can install the C64 skills (not needed with `--no-skills`)
-- `setuprepo`'s `newproject` on `PATH`, for `c64 new` only. Without it, run `c64 init` in an existing Project instead.
-
 ## Install
 
-```bash
-uv tool install git+https://github.com/adamico/c64-coding@v0.1.1
-```
+1. Install [uv](https://docs.astral.sh/uv/).
+2. Install the `c64` command. While the repository is private, this needs GitHub access, for example through `gh auth setup-git`.
+
+   ```bash
+   uv tool install git+https://github.com/adamico/c64-coding@v0.1.1
+   ```
+
+3. Run `c64 doctor`. It checks everything else the Toolkit needs (VICE, the tools that build 64tass, Node.js for the C64 skills, `setuprepo`'s `newproject`) and prints the fix for each one missing.
+
+   ```bash
+   c64 doctor
+   ```
 
 ## Quickstart
 
 ```bash
 c64 new my-app        # make a Project and lay the Overlay over it
 cd my-app
-c64 tools             # build the App's pinned 64tass (cached per machine)
-c64 build             # assemble build/<name>.prg and its VICE label file
+c64 build             # assemble build/<name>.prg (builds the pinned 64tass on first use)
 c64 run               # boot it in a VICE window
 c64 test              # run its Scenarios headless; each ends in a Verdict
 ```
@@ -57,7 +57,8 @@ That cycle of change, build, run and judge, with no human in it, is the **Closed
 | ------------------------ | -------------------------------------------------------------------------------------------------------- |
 | `c64 new <name>`         | Makes a Project with `newproject`, then runs `c64 init` in it                                            |
 | `c64 init`               | Lays the Overlay over the current Project (keeping any files it already has) and installs the C64 skills |
-| `c64 tools`              | Builds the 64tass version the App pins                                                                   |
+| `c64 doctor`             | Checks every prerequisite and names the fix for each one missing                                         |
+| `c64 tools`              | Builds the 64tass version the App pins ahead of time; `c64 build` otherwise does it on first use         |
 | `c64 build`              | Turns the App's **Assets** into data, checks the **Layout** and **Hardware Limits**, then assembles      |
 | `c64 run`                | Builds, then boots the App in a VICE window with labels loaded in the monitor                            |
 | `c64 test [scenario…]`   | Builds, then runs the Scenarios headless in VICE                                                         |

@@ -11,6 +11,8 @@ import sys
 import tarfile
 from pathlib import Path
 
+from c64 import vice
+
 ACTION = Path(__file__).parent.parent / ".github" / "actions" / "toolchain"
 
 
@@ -148,3 +150,10 @@ def test_names_the_64tass_version_the_app_pins_and_its_cache(hello, tmp_path):
         "version": "1.60.3243",
         "dir": str(tmp_path / "cache" / "64tass" / "1.60.3243"),
     }
+
+
+def test_names_the_reference_emulator_the_toolkit_pins_and_its_tarball_checksum(tmp_path):
+    result = pins("vice", cwd=tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    assert outputs(result) == {"version": vice.REFERENCE, "sha256": vice.REFERENCE_SHA256}
