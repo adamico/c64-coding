@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from c64 import assets, golden, images, init, new, tass, upgrade, vice
+from c64 import assets, doctor, golden, images, init, new, tass, upgrade, vice
 from c64.app import find_app
 from c64.errors import C64Error
 from c64.runner import Verdict, run, window_command
@@ -14,6 +14,7 @@ from c64.symbols import read_symbols
 
 
 def cmd_new(args):
+    doctor.preflight("c64 new", {doctor.NEWPROJECT} | ({doctor.NODE} if not args.no_skills else set()))
     project = new.make_project(args.name, owner=args.owner, visibility=args.visibility)
     print(f"c64 new: step 2 of 2, c64 init in {project}", flush=True)
     status = init_app(project, skills=not args.no_skills)
@@ -27,6 +28,7 @@ def cmd_upgrade(args):
 
 
 def cmd_init(args):
+    doctor.preflight("c64 init", {doctor.NODE} if not args.no_skills else set())
     return init_app(Path.cwd(), skills=not args.no_skills)
 
 
@@ -171,6 +173,8 @@ def parser():
     init_.add_argument("--no-skills", action="store_true",
                        help="skip installing the C64 skills (npx skills add)")
     init_.set_defaults(func=cmd_init)
+    verbs.add_parser("doctor", help="check every prerequisite and name the fix for each one missing"
+                     ).set_defaults(func=lambda args: doctor.main())
     verbs.add_parser("tools", help="build the 64tass version this App pins").set_defaults(func=cmd_tools)
     verbs.add_parser("build", help="assemble the App into a .prg and a VICE label file").set_defaults(func=cmd_build)
     verbs.add_parser("run", help="build the App and boot it in a VICE window, labels in the monitor").set_defaults(func=cmd_run)

@@ -148,3 +148,13 @@ def test_names_the_64tass_version_the_app_pins_and_its_cache(hello, tmp_path):
         "version": "1.60.3243",
         "dir": str(tmp_path / "cache" / "64tass" / "1.60.3243"),
     }
+
+
+def test_names_the_reference_emulator_the_toolkit_pins_and_its_tarball_checksum(tmp_path):
+    result = pins("vice", cwd=tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    assert outputs(result) == {
+        "version": "3.10",
+        "sha256": "8e5bac18cbcb9f192380ad3ef881f8790f5b75c41d7b3da65d831985d864d6d1",
+    }

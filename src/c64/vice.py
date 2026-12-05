@@ -12,6 +12,13 @@ from c64.errors import C64Error
 MINIMUM = (3, 10)
 REQUIRED = f"VICE {'.'.join(map(str, MINIMUM))} or newer is required"
 
+# The Reference Emulator: the one VICE version Goldens are produced by and
+# guaranteed to match on.  The CI toolchain action builds exactly this release
+# (read through its pins.py), checking the tarball against this SHA-256.  It is
+# kept apart from MINIMUM, the oldest VICE the Toolkit can drive.
+REFERENCE = "3.10"
+REFERENCE_SHA256 = "8e5bac18cbcb9f192380ad3ef881f8790f5b75c41d7b3da65d831985d864d6d1"
+
 
 def x64sc():
     return os.environ.get("X64SC", "x64sc")
@@ -19,8 +26,14 @@ def x64sc():
 
 def check():
     """The x64sc version as a tuple; C64Error if it is missing or too old."""
+    return find()[0]
+
+
+def find():
+    """(the x64sc version as a tuple, its path); C64Error if it is missing or too old."""
     name = x64sc()
-    if shutil.which(name) is None:
+    path = shutil.which(name)
+    if path is None:
         raise C64Error(f"x64sc not found ({name}): {REQUIRED}")
     try:
         out = subprocess.run([name, "--version"], capture_output=True, text=True, timeout=30)
@@ -32,4 +45,4 @@ def check():
     version = tuple(int(part) for part in m.group(1).split("."))
     if version < MINIMUM:
         raise C64Error(f"{name} is VICE {m.group(1)}: {REQUIRED}")
-    return version
+    return version, path
