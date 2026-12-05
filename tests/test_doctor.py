@@ -11,6 +11,7 @@ import sys
 from importlib.metadata import version
 from pathlib import Path
 
+import pytest
 from conftest import c64
 
 PYTHON_DIR = str(Path(sys.executable).parent)
@@ -83,6 +84,12 @@ def test_doctor_warns_but_passes_a_vice_that_is_not_the_reference_emulator(tmp_p
     assert "Reference Emulator" in vice and "3.10" in vice and "Golden" in vice
 
 
+def test_doctor_takes_a_vice_that_names_its_version_with_a_patch_zero_as_the_reference(tmp_path):
+    doctor = c64("doctor", cwd=tmp_path, env=machine(tmp_path, vice="3.10.0"))
+
+    assert line_for(doctor, "VICE").startswith("✓"), doctor.stdout
+
+
 def test_doctor_checks_the_vice_that_x64sc_names(tmp_path):
     env = machine(tmp_path, vice=None)
     elsewhere = tmp_path / "elsewhere"
@@ -95,12 +102,16 @@ def test_doctor_checks_the_vice_that_x64sc_names(tmp_path):
     assert str(custom) in line_for(doctor, "VICE")
 
 
-def test_doctor_fails_without_make_or_cc_and_names_base_devel(tmp_path):
-    doctor = c64("doctor", cwd=tmp_path, env=machine(tmp_path, tools=("make", "newproject")))
+@pytest.mark.parametrize("missing", ["make", "cc"])
+def test_doctor_fails_without_make_or_cc_and_names_base_devel(tmp_path, missing):
+    present = tuple(t for t in ("make", "cc") if t != missing) + ("newproject",)
+
+    doctor = c64("doctor", cwd=tmp_path, env=machine(tmp_path, tools=present))
 
     assert doctor.returncode == 1
     build = line_for(doctor, "64tass")
-    assert build.startswith("✗") and "cc" in build and "pacman -S base-devel" in build
+    assert build.startswith("✗") and f"{missing} not on PATH" in build
+    assert "pacman -S base-devel" in build
 
 
 def test_doctor_skips_the_build_tools_when_the_apps_64tass_is_already_built(hello, tmp_path):
@@ -206,3 +217,14 @@ def test_init_without_vice_still_makes_the_app_and_says_what_is_missing(tmp_path
     assert (project / "c64.toml").is_file()
     vice = [line for line in init.stdout.splitlines() if line.startswith("✗ VICE")]
     assert vice and "pacman -S vice" in vice[0], init.stdout
+
+
+def test_new_inside_another_app_does_not_report_that_apps_pin(hello, tmp_path):
+    (hello / ".c64-toolkit").write_text("v0.0.1\n")
+    env = machine(tmp_path, tools=("make", "cc"))
+    tool(tmp_path / "bin", "newproject", 'python3 -c "import os, sys; os.mkdir(sys.argv[1])" "$1"')
+
+    new = c64("new", "inner", cwd=hello, env=env)
+
+    assert new.returncode == 0, new.stderr
+    assert "Toolkit pin" not in new.stdout + new.stderr

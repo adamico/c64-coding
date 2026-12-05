@@ -65,10 +65,16 @@ def check_pin(root, installed):
         return
     pinned, _ = read_pin(pin_file)
     if pinned != installed:
-        raise C64Error(
-            f"this App pins the c64 Toolkit {pinned} in {PIN_FILE}, but this c64 is {installed}; "
-            f"install the pinned one (uv tool install --force git+{toolkit_repo()}@{pinned}) "
-            "or move the pin with 'c64 upgrade'")
+        found, fix = pin_mismatch(pinned, installed)
+        raise C64Error(f"{found}; {fix}")
+
+
+def pin_mismatch(pinned, installed):
+    """(what is wrong, the fix) when an App pins `pinned` but this c64 is `installed`."""
+    found = f"this App pins the c64 Toolkit {pinned} in {PIN_FILE}, but this c64 is {installed}"
+    fix = (f"install the pinned one (uv tool install --force git+{toolkit_repo()}@{pinned}) "
+           "or move the pin with 'c64 upgrade'")
+    return found, fix
 
 
 def released_tags(repo):

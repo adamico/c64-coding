@@ -94,8 +94,8 @@ runs:
         path: ${{ steps.tass.outputs.dir }}
         key: ${{ steps.tass-cache.outputs.cache-primary-key }}
 
-    # The Reference Emulator: the VICE version and tarball SHA-256 the installed
-    # Toolkit pins, the same pin `c64 doctor` checks a local VICE against.
+    # The Reference Emulator's version and tarball SHA-256, read from the
+    # installed Toolkit: the same values `c64 doctor` checks a local VICE against.
     # The recipe hash rebuilds VICE whenever this action's build changes; it is
     # computed here because hashFiles() can't see an action from another repo.
     - name: Pin VICE

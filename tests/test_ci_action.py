@@ -11,6 +11,8 @@ import sys
 import tarfile
 from pathlib import Path
 
+from c64 import vice
+
 ACTION = Path(__file__).parent.parent / ".github" / "actions" / "toolchain"
 
 
@@ -154,7 +156,4 @@ def test_names_the_reference_emulator_the_toolkit_pins_and_its_tarball_checksum(
     result = pins("vice", cwd=tmp_path)
 
     assert result.returncode == 0, result.stderr
-    assert outputs(result) == {
-        "version": "3.10",
-        "sha256": "8e5bac18cbcb9f192380ad3ef881f8790f5b75c41d7b3da65d831985d864d6d1",
-    }
+    assert outputs(result) == {"version": vice.REFERENCE, "sha256": vice.REFERENCE_SHA256}

@@ -42,7 +42,7 @@ def check_vice():
         return Check(name, Status.FAIL, str(e), "pacman -S vice")
     shown = ".".join(map(str, version))
     found = f"VICE {shown} ({path})"
-    if shown != vice.REFERENCE:
+    if not vice.is_reference(version):
         return Check(name, Status.WARN,
                      f"{found} is not the Reference Emulator, VICE {vice.REFERENCE}, "
                      "so a Golden may not match here though it matches in CI",
@@ -71,11 +71,11 @@ def check_on_path(name, command, purpose, fix):
     return Check(name, Status.OK, path)
 
 
-def check_pin(start):
-    """Whether the App containing `start` pins this Toolkit; None outside an App."""
+def check_pin(app_dir):
+    """Whether the App containing `app_dir` pins this Toolkit; None outside an App."""
     name = "Toolkit pin"
     try:
-        pin_file = upgrade.find_pin(start or ".")
+        pin_file = upgrade.find_pin(app_dir)
     except C64Error:
         return None
     installed = init.toolkit_tag()
@@ -84,37 +84,41 @@ def check_pin(start):
     except C64Error as e:
         return Check(name, Status.FAIL, str(e), f"put one tag in it, e.g. {installed}")
     if pinned != installed:
-        return Check(name, Status.FAIL,
-                     f"{pin_file} pins the c64 Toolkit {pinned}, but this c64 is {installed}",
-                     f"uv tool install --force git+{upgrade.toolkit_repo()}@{pinned}, "
-                     "or move the pin with 'c64 upgrade'")
+        return Check(name, Status.FAIL, *upgrade.pin_mismatch(pinned, installed))
     return Check(name, Status.OK, f"{pin_file} pins this c64, {installed}")
 
 
-def app_here(start):
-    """The App containing `start`, or None outside one (or if its c64.toml is broken)."""
+def app_containing(app_dir):
+    """The App containing `app_dir`, or None (no `app_dir`, outside an App, or a broken c64.toml)."""
+    if app_dir is None:
+        return None
     try:
-        return find_app(start)
+        return find_app(app_dir)
     except C64Error:
         return None
 
 
-def run(start=None):
-    """Every check, in the order `c64 doctor` prints them, for the directory `start`."""
-    app = app_here(start)
-    checks = [
+def checks(app_dir=None):
+    """Every check, in the order `c64 doctor` prints them.
+
+    The App checks (its 64tass already built, its Toolkit pin) look at the App
+    containing `app_dir`; with no `app_dir` there are none, as for `c64 new`,
+    whose App does not exist yet.
+    """
+    app = app_containing(app_dir)
+    found = [
         check_vice(),
         check_build_tools(app),
         check_on_path(NODE, "npx", "c64 init installs the C64 skills with it",
                       "pacman -S nodejs npm"),
         check_on_path(NEWPROJECT, "newproject", "c64 new makes the Project with it",
                       "install setuprepo; its install.sh links newproject into ~/.local/bin"),
-        check_pin(start),
+        check_pin(app_dir) if app_dir is not None else None,
     ]
-    return [check for check in checks if check is not None]
+    return [check for check in found if check is not None]
 
 
-def preflight(verb, needs, start=None):
+def preflight(verb, needs, app_dir=None):
     """The checks `verb` runs before it touches anything.
 
     A failed check named in `needs` is something `verb` can't do without: it
@@ -123,8 +127,7 @@ def preflight(verb, needs, start=None):
     `c64 test`, make and cc for the first `c64 build`): its line is printed
     and `verb` goes ahead.
     """
-    checks = run(start)
-    not_ok = [c for c in checks if c.status is not Status.OK]
+    not_ok = [c for c in checks(app_dir) if c.status is not Status.OK]
     if any(c.status is Status.FAIL and c.name in needs for c in not_ok):
         listed = "\n".join(c.line() for c in not_ok)
         raise C64Error(f"{verb} needs what is missing below; nothing was changed\n{listed}")
@@ -132,8 +135,8 @@ def preflight(verb, needs, start=None):
         print(check.line(), flush=True)
 
 
-def main():
-    checks = run()
-    for check in checks:
+def main(app_dir):
+    found = checks(app_dir)
+    for check in found:
         print(check.line())
-    return 1 if any(c.status is Status.FAIL for c in checks) else 0
+    return 1 if any(c.status is Status.FAIL for c in found) else 0

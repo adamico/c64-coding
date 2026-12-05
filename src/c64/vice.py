@@ -20,6 +20,16 @@ REFERENCE = "3.10"
 REFERENCE_SHA256 = "8e5bac18cbcb9f192380ad3ef881f8790f5b75c41d7b3da65d831985d864d6d1"
 
 
+def is_reference(version):
+    """Whether the version tuple `version` is the Reference Emulator (3.10 == 3.10.0)."""
+    def trimmed(v):
+        v = list(v)
+        while v and v[-1] == 0:
+            v.pop()
+        return v
+    return trimmed(version) == trimmed(int(n) for n in REFERENCE.split("."))
+
+
 def x64sc():
     return os.environ.get("X64SC", "x64sc")
 
