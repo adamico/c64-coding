@@ -7,10 +7,10 @@ description: >
 # An App's CI uses it in two lines, at the tag its .c64-toolkit file pins:
 #
 #   - uses: actions/checkout@v7
-#   - uses: adamico/c64-coding/.github/actions/toolchain@v0.1.1
+#   - uses: adamico/c64-coding/.github/actions/toolchain@v0.2.0
 #
 # The Toolkit pin file (.c64-toolkit, in the App's root) holds that one tag,
-# e.g. "v0.1.1", on its own line; blank lines and # comments are ignored.  The
+# e.g. "v0.2.0", on its own line; blank lines and # comments are ignored.  The
 # action installs exactly that Toolkit and fails if the workflow uses the
 # action at a different tag.
 

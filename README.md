@@ -30,7 +30,7 @@ Apps are written in 6502 assembly and built with 64tass ([ADR 0002](docs/adr/000
 2. Install the `c64` command. While the repository is private, this needs GitHub access, for example through `gh auth setup-git`.
 
    ```bash
-   uv tool install git+https://github.com/adamico/c64-coding@v0.1.1
+   uv tool install git+https://github.com/adamico/c64-coding@v0.2.0
    ```
 
 3. Run `c64 doctor`. It checks everything else the Toolkit needs (VICE, the tools that build 64tass, Node.js for the C64 skills, `setuprepo`'s `newproject`) and prints the fix for each one missing.
