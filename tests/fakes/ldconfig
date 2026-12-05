@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+"""A stand-in for `ldconfig -p`, so tests decide whether SDL2 looks installed.
+
+With $FAKE_LDCONFIG_SDL2 set to 1 the cache lists libSDL2; otherwise it
+lists only libc.
+"""
+import os
+
+print("3 libs found in cache `/etc/ld.so.cache'")
+print("\tlibc.so.6 (libc6,x86-64) => /usr/lib/libc.so.6")
+if os.environ.get("FAKE_LDCONFIG_SDL2") == "1":
+    print("\tlibSDL2-2.0.so.0 (libc6,x86-64) => /usr/lib/libSDL2-2.0.so.0")
+    print("\tlibSDL2-2.0.so (libc6,x86-64) => /usr/lib/libSDL2-2.0.so")

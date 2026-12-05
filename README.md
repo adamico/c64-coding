@@ -63,8 +63,20 @@ That cycle of change, build, run and judge, with no human in it, is the **Closed
 | `c64 test [scenario…]`   | Builds, then runs the Scenarios headless in VICE                                                         |
 | `c64 golden [scenario…]` | Runs the Scenarios and writes their screenshots as the Goldens                                           |
 | `c64 upgrade [tag]`      | Moves the App's Toolkit pin and CI workflows to a newer tag (the latest by default) and installs it      |
+| `c64 authoring [tool…]`  | Sets up the **Authoring Tools** you use to make Assets (a wizard without arguments; `--list` shows them) |
 
 `c64 <verb> --help` lists each verb's options. An App's own settings live in its `c64.toml`.
+
+### Making music
+
+Music Assets are `.sid` files exported from a tracker. The Toolkit pins one, GTUltra:
+
+```bash
+c64 authoring gtultra   # download the build for this OS and processor, checksum-checked
+gtultra                 # start it (from ~/.local/bin)
+```
+
+It goes into the per-machine cache (`$C64_CACHE`, default `~/.cache/c64/gtultra/<version>/`) with a launcher symlink at `~/.local/bin/gtultra`. On Linux it needs SDL2, and `c64 authoring` says which package to install if it's missing. To remove it, delete both. How to export a tune the build accepts is in the `c64-layout` skill.
 
 ## Where the details live
 

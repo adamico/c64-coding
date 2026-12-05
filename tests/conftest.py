@@ -27,6 +27,7 @@ def c64(*args, cwd, env=None, fakes=True):
         [sys.executable, "-m", "c64", *args],
         cwd=cwd,
         env=with_fakes(env) if fakes else env,
+        stdin=subprocess.DEVNULL,  # never a terminal, so nothing waits for an answer
         capture_output=True,
         text=True,
     )
