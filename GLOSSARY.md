@@ -36,6 +36,10 @@ _Avoid_: Resource, media, data file
 The App's declared placement of its Assets in C64 memory, checked against the VIC-II's banking rules.
 _Avoid_: Memory map (that is the C64's own), linker config
 
+**Authoring Tool**:
+A program outside the Toolkit that a person uses to make an Asset, such as a music tracker; the build never runs it.
+_Avoid_: External tool, editor, ext tool
+
 **Hardware Limit**:
 A C64 constraint an Asset must satisfy, such as colours per cell or sprite size; breaking one stops the build.
 _Avoid_: Validation error, art error

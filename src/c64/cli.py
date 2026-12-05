@@ -5,7 +5,19 @@ import subprocess
 import sys
 from pathlib import Path
 
-from c64 import assets, doctor, golden, images, init, new, tass, upgrade, vice
+from c64 import (
+    assets,
+    authoring,
+    doctor,
+    golden,
+    images,
+    init,
+    new,
+    tass,
+    upgrade,
+    vice,
+    wizard,
+)
 from c64.app import find_app
 from c64.errors import C64Error
 from c64.runner import Verdict, run, window_command
@@ -73,6 +85,19 @@ def cmd_tools(args):
     app = find_app()
     path = tass.ensure(app.tass_version)
     print(f"64tass {app.tass_version} is ready: {path}")
+    return 0
+
+
+def cmd_authoring(args):
+    if args.list or (not args.tools and not sys.stdin.isatty()):
+        print("\n".join(authoring.listing()))
+        if not args.list:  # no terminal to ask on: say how to install instead
+            print("install one with: c64 authoring <tool>")
+        return 0
+    if not args.tools:
+        return wizard.run()
+    for tool in [authoring.find(name) for name in args.tools]:
+        print("\n".join(authoring.report(authoring.install(tool))), flush=True)
     return 0
 
 
@@ -185,6 +210,11 @@ def parser():
     verbs.add_parser("doctor", help="check every prerequisite and name the fix for each one missing"
                      ).set_defaults(func=cmd_doctor)
     verbs.add_parser("tools", help="build the 64tass version this App pins").set_defaults(func=cmd_tools)
+    authoring_ = verbs.add_parser("authoring", help="set up the Authoring Tools a person uses to make "
+                                  "Assets (a wizard without arguments)")
+    authoring_.add_argument("tools", nargs="*", metavar="tool", help="install these, e.g. gtultra")
+    authoring_.add_argument("--list", action="store_true", help="list the tools and their state here")
+    authoring_.set_defaults(func=cmd_authoring)
     verbs.add_parser("build", help="assemble the App into a .prg and a VICE label file").set_defaults(func=cmd_build)
     verbs.add_parser("run", help="build the App and boot it in a VICE window, labels in the monitor").set_defaults(func=cmd_run)
     test = verbs.add_parser("test", help="build the App and run its Scenarios headless in VICE")
