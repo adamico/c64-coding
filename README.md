@@ -22,12 +22,14 @@ An **App** is one C64 program. You make one in two steps:
 
 Each App pins one Toolkit tag in `.c64-toolkit`. Your local `c64` and the App's CI both read that file, so moving the tag moves both. [ADR 0001](docs/adr/0001-toolkit-plus-overlay-on-a-project.md) explains why it's split this way.
 
+This repository must stay public. An App's CI uses its [toolchain action](.github/actions/toolchain/action.yml), which installs the Toolkit with a plain `git` fetch of this repository and no credentials. If the repository is private, every App's CI fails at that step.
+
 Apps are written in 6502 assembly and built with 64tass ([ADR 0002](docs/adr/0002-64tass-as-the-single-assembler.md)).
 
 ## Install
 
 1. Install [uv](https://docs.astral.sh/uv/).
-2. Install the `c64` command. While the repository is private, this needs GitHub access, for example through `gh auth setup-git`.
+2. Install the `c64` command.
 
    ```bash
    uv tool install git+https://github.com/adamico/c64-coding@v0.2.0
